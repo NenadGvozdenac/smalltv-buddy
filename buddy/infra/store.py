@@ -24,6 +24,8 @@ PORT = int(os.environ.get("SMALLTV_PORT", "47923"))     # localhost only: one up
 DEFAULTS = {
     "ip": "",
     "pc_stats": True,           # editor closed: show this computer's temperatures instead of the robot
+    "pc_every_sec": 4,          # how often those numbers may change; every change wears the screen's memory a little
+    "monitor_url": "http://127.0.0.1:8085/data.json",   # LibreHardwareMonitor's web server, for the processor's fan
     "editors": ["Code.exe"],    # the programs that bring the robot out
     "mode": "normal",           # how it looks: "normal" or "gta"
     "city": None,               # for the temperature; set with: python smalltv.py city Belgrade

@@ -49,13 +49,19 @@ computer draws the animations and sends them over your local network.
 
 The robot only comes out while VS Code is open. The rest of the time the screen shows how the computer is doing:
 
-| | |
-|:---:|:---:|
-| <img src="docs/pc.gif" width="200" alt="CPU and GPU temperatures, fan speed and memory"><br>Temperatures, fan and memory | <img src="docs/pc-hot.gif" width="200" alt="The same, running hot"><br>Amber from 70 °C, red from 85 °C |
+| | | |
+|:---:|:---:|:---:|
+| <img src="docs/pc.gif" width="200" alt="CPU and GPU temperatures with both fans"><br>Temperatures and fans | <img src="docs/pc-memory.gif" width="200" alt="The same temperatures with memory and network"><br>Ten seconds later: memory and network | <img src="docs/pc-hot.gif" width="200" alt="The same, running hot"><br>Amber from 70 °C, red from 85 °C |
 
-The temperatures and the graphics card's fan come from [MSI Afterburner](https://www.msi.com/Landing/afterburner), which has
-to be running; without it they show `--`. The temperature of the memory isn't among its sensors, so the screen shows how
-much memory is in use. This part is Windows only: elsewhere the robot is always there.
+The temperatures always stay on top. Below them, the fans and memory + network take turns every 10 seconds.
+
+| What | Where it comes from |
+|---|---|
+| CPU and GPU temperature, GPU fan | [MSI Afterburner](https://www.msi.com/Landing/afterburner), which has to be running |
+| CPU fan, memory temperature | [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (optional), running as administrator with *Options > Remote Web Server > Run* on |
+| Memory in use, network speed | Windows |
+
+Whatever can't be read shows `--`. This part is Windows only: elsewhere the robot is always there.
 
 ### GTA mode
 
@@ -127,6 +133,8 @@ They live in `%LOCALAPPDATA%\smalltv-buddy\config.json` (elsewhere: `~/.cache/sm
 | Key | Default | Meaning |
 |---|---|---|
 | `pc_stats` | `true` | Show the computer's temperatures while the editor is closed; `false` keeps the robot |
+| `pc_every_sec` | `4` | How often the computer's numbers may change on the screen |
+| `monitor_url` | `http://127.0.0.1:8085/data.json` | LibreHardwareMonitor's web server |
 | `editors` | `["Code.exe"]` | The programs that bring the robot out |
 | `mode` | `normal` | How it looks: `normal` or `gta` |
 | `cold_below` | `0` | Colder than this (°C): hat and scarf |
@@ -149,8 +157,9 @@ Open-Meteo  -- temperature ----> degrees in your town --------+
 - **Usage** comes from Claude Code's own `get_usage` request, asked every 3 minutes while you work, every 15 when
   it's quiet, and not at all while the editor is closed. No prompt is sent, so it costs no tokens. The request isn't a documented API: if an update changes it, the
   bars show `--`.
-- **The computer's sensors** are read every 2 seconds, but the screen is redrawn at most every 20, and only on a real
-  change (2 °C, 100 RPM or 1 GB): every picture is written to its flash memory, which wears out with use.
+- **The computer's sensors** are read every second. The screen gets new numbers at most every 4 seconds, only on a real
+  change, plus one picture each time the lower half turns. Every picture is written to its flash memory, which wears out
+  with use. Raise `pc_every_sec` to be gentler.
 - **Temperature** comes from [Open-Meteo](https://open-meteo.com) every 30 minutes, without an account. Only the town's
   name and coordinates are sent.
 

@@ -350,7 +350,7 @@ def base(view, head, detail, color):
 
 def frames(view):
     if view["scene"] == "pc":
-        return pc.draw_all(lambda: Image.new("RGB", (SIZE, SIZE), BG), ImageDraw.Draw, view, font)
+        return pc.frames(view, font)
     head, detail, color, draw = scene_of(view)
     still, out = base(view, head, detail, color), []
     for i in range(FRAMES):

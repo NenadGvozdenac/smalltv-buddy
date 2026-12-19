@@ -11,7 +11,7 @@ from unittest import mock
 from helpers import ROOT, TMP, Sandbox, WithScreen, wait_until
 
 from buddy.app import cli, daemon, installer
-from buddy.infra import autostart, computer, process, sessions, store, usage, weather
+from buddy.infra import autostart, computer, hardware_monitor, process, sessions, store, usage, weather
 
 
 class Hook(Sandbox):
@@ -82,7 +82,7 @@ class Updater(WithScreen):
         store.save(store.CONFIG, {"ip": self.address})
         editor = {"open": True}
         with (mock.patch.object(usage, "keep_fresh"), mock.patch.object(weather, "keep_fresh"),
-              mock.patch.object(daemon, "LOOK_EVERY", 0.1),
+              mock.patch.object(hardware_monitor, "keep_fresh"), mock.patch.object(daemon, "LOOK_EVERY", 0.1),
               mock.patch.object(computer, "editor_open", lambda names: editor["open"]),
               mock.patch.object(computer, "sensors", lambda: {"cpu": 59.0, "gpu": 60.0})):
             t = threading.Thread(target=daemon.daemon, daemon=True)

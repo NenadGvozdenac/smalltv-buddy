@@ -63,8 +63,14 @@ def main(args):
         autostart.turn(args[1] == "on")
         print("Starts with Windows." if args[1] == "on" else "Doesn't start with Windows.")
     elif cmd == "sensors":
-        from buddy.infra import computer
+        import threading
+        import time
+
+        from buddy.infra import computer, hardware_monitor
         print("editor open:", computer.editor_open(store.config()["editors"]))
+        computer.sensors()                      # (the network's speed needs two looks)
+        threading.Thread(target=hardware_monitor.keep_fresh, args=(threading.Event(), lambda: True), daemon=True).start()
+        time.sleep(3)
         print(computer.sensors())
     elif cmd == "status":
         print("updater:", "running" if process.running() else "not running", "(turned off)" if store.DISABLED.exists() else "")

@@ -24,6 +24,16 @@ class Pictures(unittest.TestCase):
                 self.assertLess(len(data), 60_000)
                 self.assertEqual(data, render(view))
 
+    def test_only_the_computers_lower_half_takes_turns(self):
+        fans, memory = frames(VIEWS["pc"])[0], frames(VIEWS["pc-memory"])[0]
+        self.assertEqual(fans.crop((0, 0, 240, 145)).tobytes(), memory.crop((0, 0, 240, 145)).tobytes())
+        self.assertNotEqual(fans.crop((0, 148, 240, 232)).tobytes(), memory.crop((0, 148, 240, 232)).tobytes())
+
+    def test_the_computers_picture_is_quick_to_replace(self):
+        for name in ("pc", "pc-memory", "pc-unknown"):
+            im = Image.open(io.BytesIO(render(VIEWS[name])))
+            self.assertEqual((im.n_frames, im.info["duration"]), (len(frames(VIEWS[name])), FRAME_MS), name)    # none merged
+
     def test_clothes_change_the_picture(self):
         v = VIEWS["thinking"]
         self.assertEqual(len({render({**v, "wear": w}) for w in (None, "winter", "summer")}), 3)

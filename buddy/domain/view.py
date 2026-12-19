@@ -12,6 +12,7 @@ DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 LIMITS_OLD = 2 * 3600           # older than this and the numbers would mislead
 WEATHER_OLD = 3 * 3600
 MODES = ("normal", "gta")
+PAGES, PAGE_SECS = ("fans", "memory"), 10      # what takes turns below the computer's temperatures
 
 
 def current_state(session, now):
@@ -60,9 +61,9 @@ def outfit(temp, cfg):
 
 
 def steady(new, old):
-    """The sensors as whole numbers that only move on a real change, or the screen would be redrawn all the time."""
+    """The sensors, rounded, and only moving on a real change, or the screen would be redrawn for nothing."""
     out = {}
-    for key, step, digits in (("cpu", 2, 0), ("gpu", 2, 0), ("fan", 100, -1)):
+    for key, step, digits in (("cpu", 1, 0), ("gpu", 1, 0), ("ram_temp", 1, 0), ("cpu_fan", 40, -1), ("gpu_fan", 40, -1)):
         if key in new:
             kept = key in old and abs(new[key] - old[key]) < step and bool(new[key]) == bool(old[key])
             out[key] = old[key] if kept else int(round(new[key], digits))
@@ -70,6 +71,9 @@ def steady(new, old):
         used, total = new["ram"]
         before = old.get("ram", [None])[0]
         out["ram"] = [before if before is not None and abs(used - before) < 1 else round(used), round(total)]
+    if "net" in new:
+        out["net"] = [was if was is not None and abs(now - was) < max(0.15, was * 0.1) else round(now, 1)
+                      for now, was in zip(new["net"], old.get("net", (None, None)), strict=True)]
     return out
 
 
@@ -78,7 +82,7 @@ def build(now, cfg, sessions, usage, weather, pc=None):
     closed; then they're all it shows."""
     temp = temperature(weather, now, cfg)
     if pc is not None:
-        view = {"scene": "pc", **pc}
+        view = {"scene": "pc", "page": PAGES[int(now // PAGE_SECS) % 2], **pc}
         if cfg["mode"] in MODES[1:]:
             view["mode"] = cfg["mode"]
         if temp is not None:

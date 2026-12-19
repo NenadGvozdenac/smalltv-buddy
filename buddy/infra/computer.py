@@ -1,13 +1,17 @@
-"""This computer: is the editor open, and how hot is it running?
+"""This computer: is the editor open, and how is it doing?
 
-Temperatures and fans come from MSI Afterburner's shared memory, which it publishes for other programs to read (no admin
-rights needed). Everything here is Windows only; elsewhere the editor counts as open and there are no sensors.
+The processor's and graphics card's temperatures and the card's fan come from MSI Afterburner's shared memory, which it
+publishes for other programs to read (no admin rights needed); memory use and the network's speed from Windows; the rest
+from hardware_monitor.py. Everything here is Windows only; elsewhere the editor counts as open and there are no sensors.
 """
 
 import ctypes
 import os
 import re
 import struct
+import time
+
+from buddy.infra import hardware_monitor
 
 MAPPING = "MAHMSharedMemory"
 SIGNATURE = 0x4D41484D          # "MAHM"; anything else means it's starting up or closing
@@ -23,6 +27,54 @@ class _Process(ctypes.Structure):
 class _Memory(ctypes.Structure):
     _fields_ = [("size", ctypes.c_uint32), ("load", ctypes.c_uint32)] + [
         (n, ctypes.c_uint64) for n in ("total", "free", "page_total", "page_free", "virtual_total", "virtual_free", "extended")]
+
+
+class _Interface(ctypes.Structure):                     # MIB_IF_ROW2
+    _fields_ = [("luid", ctypes.c_uint64), ("index", ctypes.c_uint32), ("guid", ctypes.c_byte * 16),
+                ("alias", ctypes.c_wchar * 257), ("description", ctypes.c_wchar * 257), ("address_length", ctypes.c_uint32),
+                ("address", ctypes.c_byte * 32), ("permanent_address", ctypes.c_byte * 32), ("mtu", ctypes.c_uint32),
+                ("type", ctypes.c_uint32), ("tunnel", ctypes.c_uint32), ("media", ctypes.c_uint32),
+                ("medium", ctypes.c_uint32), ("access", ctypes.c_uint32), ("direction", ctypes.c_uint32),
+                ("flags", ctypes.c_uint8), ("oper_status", ctypes.c_uint32), ("admin_status", ctypes.c_uint32),
+                ("connect_state", ctypes.c_uint32), ("network", ctypes.c_byte * 16), ("connection", ctypes.c_uint32)] + [
+        (n, ctypes.c_uint64) for n in (
+            "send_speed", "receive_speed", "in_octets", "in_unicast", "in_other", "in_discards", "in_errors", "in_unknown",
+            "in_unicast_octets", "in_multicast_octets", "in_broadcast_octets", "out_octets", "out_unicast", "out_other",
+            "out_discards", "out_errors", "out_unicast_octets", "out_multicast_octets", "out_broadcast_octets", "out_queue")]
+
+
+class _Interfaces(ctypes.Structure):
+    _fields_ = [("count", ctypes.c_uint32), ("rows", _Interface * 1)]
+
+
+def network_bytes():
+    """(received, sent) since the computer started, over its real network cards."""
+    api, table = ctypes.WinDLL("iphlpapi"), ctypes.POINTER(_Interfaces)()
+    api.FreeMibTable.argtypes = (ctypes.c_void_p,)
+    if api.GetIfTable2(ctypes.byref(table)):
+        raise OSError("could not read the network counters")
+    try:
+        first = ctypes.addressof(table.contents) + _Interfaces.rows.offset
+        rows = [r for r in (_Interface * table.contents.count).from_address(first) if r.flags & 1]     # 1: hardware
+        return sum(r.in_octets for r in rows), sum(r.out_octets for r in rows)
+    finally:
+        api.FreeMibTable(table)
+
+
+class NetworkSpeed:
+    """[down, up] in MB/s since the last call, or None the first time."""
+    def __init__(self, counters=network_bytes, clock=time.monotonic):
+        self.counters, self.clock, self.last = counters, clock, None
+
+    def read(self):
+        now, (down, up) = self.clock(), self.counters()
+        last, self.last = self.last, (now, down, up)
+        if not last or now <= last[0] or now - last[0] > 30:
+            return None
+        return [max(0, new - old) / 1e6 / (now - last[0]) for new, old in ((down, last[1]), (up, last[2]))]
+
+
+_network = NetworkSpeed()
 
 
 def _kernel32():
@@ -78,7 +130,7 @@ def _afterburner():
 
 
 def parse(block):
-    """{"cpu", "gpu": degrees, "fan": rpm of the fastest graphics card fan}, only what's there."""
+    """{"cpu", "gpu": degrees, "gpu_fan": rpm of the fastest graphics card fan}, only what's there."""
     if len(block) < 32:
         return {}
     _, _, header, count, entry = struct.unpack_from("<5I", block)
@@ -94,15 +146,18 @@ def parse(block):
         return max((v for n, v in found.items() if re.fullmatch(pattern, n)), default=None)
 
     out = {"cpu": found.get("CPU temperature", highest(r"CPU\d+ temperature")), "gpu": highest(r"GPU\d* temperature"),
-           "fan": highest(r"(GPU\d+ )?[Ff]an tachometer( \d+)?")}
+           "gpu_fan": highest(r"(GPU\d+ )?[Ff]an tachometer( \d+)?")}
     return {k: v for k, v in out.items() if v is not None}
 
 
 def sensors():
-    """What parse() finds, and "ram": [used, total] in GB."""
+    """What parse() and the hardware monitor find, "ram": [used, total] in GB, and "net": [down, up] in MB/s."""
     if os.name != "nt":
         return {}
-    out, m = parse(_afterburner()), _Memory(size=ctypes.sizeof(_Memory))
+    out, m = {**parse(_afterburner()), **hardware_monitor.latest()}, _Memory(size=ctypes.sizeof(_Memory))
     if _kernel32().GlobalMemoryStatusEx(ctypes.byref(m)):
         out["ram"] = [(m.total - m.free) / 2**30, m.total / 2**30]
+    net = _network.read()
+    if net:
+        out["net"] = net
     return out

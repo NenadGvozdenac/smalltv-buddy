@@ -9,13 +9,12 @@ import time
 import traceback
 
 from buddy.domain.view import BUSY, build, quiet_for, steady
-from buddy.infra import computer, sessions, usage, weather
+from buddy.infra import computer, hardware_monitor, sessions, usage, weather
 from buddy.infra.screen import Screen, discover
 from buddy.infra.store import CONFIG, DISABLED, LIMITS, PORT, WEATHER, config, load, log, save
 
 HOLD = 4            # seconds a working picture stays, so quick tool changes don't flicker
-PC_EVERY = 20       # seconds between updates of the sensors: every one is written to the screen's flash memory
-LOOK_EVERY = 2      # seconds between looks at the running programs and the sensors
+LOOK_EVERY = 1      # seconds between looks at the running programs and the sensors
 
 
 def picture_name(view):
@@ -64,6 +63,7 @@ def daemon():
     quiet = lambda now: quiet_for(sessions.read_all(), now)     # noqa: E731
     threading.Thread(target=usage.keep_fresh, args=(stopped, quiet, lambda: now_showing["buddy"]), daemon=True).start()
     threading.Thread(target=weather.keep_fresh, args=(stopped,), daemon=True).start()
+    threading.Thread(target=hardware_monitor.keep_fresh, args=(stopped, lambda: not now_showing["buddy"]), daemon=True).start()
     screen, shown, since, fails = Screen(config()["ip"]), "nothing yet", 0.0, 0
     looked, pc = 0.0, None
     log("updater started, screen at", screen.ip or "(searching)")
@@ -90,17 +90,24 @@ def daemon():
             hold = 0
             if view and isinstance(shown, dict):
                 both = {view["scene"], shown["scene"]}
-                hold = HOLD if both <= set(BUSY) else PC_EVERY if both == {"pc"} else 0
+                if both <= set(BUSY):
+                    hold = HOLD
+                elif both == {"pc"} and view["page"] == shown["page"]:      # (the other page doesn't wait)
+                    hold = cfg["pc_every_sec"]
             if view != shown and now - since >= hold:
                 t0 = time.time()
                 if view is None:
                     screen.give_back()
                     log("quiet: back to the screen's own clock")
+                elif view["scene"] == "pc":
+                    screen.show_live(render(view))
+                    if not (isinstance(shown, dict) and shown["scene"] == "pc"):
+                        log(json.dumps(view, ensure_ascii=False), f"in {time.time() - t0:.1f}s, then kept up to date")
                 else:
                     fresh = screen.show(picture_name(view), lambda view=view: render(view))
                     log(json.dumps(view, ensure_ascii=False), "uploaded" if fresh else "reused",
                         f"in {time.time() - t0:.1f}s")
-                shown, since = view, time.time()
+                shown, since = view, t0 if view and view["scene"] == "pc" else time.time()
             fails = 0
         except (OSError, ValueError, KeyError) as e:
             fails, shown = fails + 1, "nothing yet"

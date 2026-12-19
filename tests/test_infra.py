@@ -10,8 +10,8 @@ from unittest import mock
 
 from helpers import TMP, Sandbox, WithScreen
 
-from buddy.infra import autostart, computer, sessions, store, usage, weather
-from buddy.infra.screen import MAX_FILES, Screen, is_smalltv
+from buddy.infra import autostart, computer, hardware_monitor, sessions, store, usage, weather
+from buddy.infra.screen import LIVE, MAX_FILES, Screen, is_smalltv
 
 FAKE_CLAUDE = '''
 import json, sys
@@ -52,6 +52,13 @@ class OnScreen(WithScreen):
         self.screen.show(name(99), lambda: b"x" * 90_000)
         self.assertIn("users-own.jpg", self.s["files"])
 
+    def test_live_pictures_overwrite_each_other(self):
+        for _ in range(5):
+            self.screen.show_live(b"x")
+        self.assertEqual(set(self.s["files"]), {"users-own.jpg", *LIVE})
+        self.assertEqual((self.s["theme"], self.s["uploads"]), (3, 5))
+        self.assertIn(self.s["img"].removeprefix("/image/"), LIVE)
+
     def test_never_deletes_what_isnt_ours(self):
         with self.assertRaises(ValueError):
             self.screen.delete("users-own.jpg")
@@ -72,15 +79,48 @@ class ThisComputer(unittest.TestCase):
     def test_reads_afterburner(self):
         got = computer.parse(afterburner(CPU1_temperature=70, CPU_temperature=59.25, GPU_temperature=60, GPU_usage=97,
                                          Fan_speed=47, Fan_tachometer=1742, Fan_tachometer_2=1750))
-        self.assertEqual(got, {"cpu": 59.25, "gpu": 60, "fan": 1750})
+        self.assertEqual(got, {"cpu": 59.25, "gpu": 60, "gpu_fan": 1750})
 
     def test_missing_or_empty_sensors(self):
         self.assertEqual(computer.parse(b""), {})
         block = afterburner(CPU3_temperature=51, CPU4_temperature=52, GPU_temperature=3.4e38)
         self.assertEqual(computer.parse(block), {"cpu": 52})
 
+    def test_network_speed(self):
+        looks = iter([(0, 1000, 0), (2, 5_001_000, 1_000_000), (100, 9e9, 9e9), (101, 0, 9e9)])
+        state = {}
+
+        def counters():
+            return state["now"][1:]
+        net = computer.NetworkSpeed(counters, lambda: state["now"][0])
+        got = []
+        for state["now"] in looks:
+            got.append(net.read())
+        # nothing yet; 2.5 and 0.5 MB/s; too long ago to mean anything; a counter that started over
+        self.assertEqual(got, [None, [2.5, 0.5], None, [0, 0]])
+
+    def test_hardware_monitor(self):
+        def sensor(where, kind, name, value):
+            return {"SensorId": where, "Type": kind, "Text": name, "RawValue": value, "Children": []}
+
+        def tree(*sensors):
+            return {"Text": "Sensor", "Children": [{"Text": "PC", "Children": list(sensors)}]}
+        known = tree(sensor("/lpc/it8696e/0/fan/0", "Fan", "System Fan #1", 700.0),
+                     sensor("/lpc/it8696e/0/fan/2", "Fan", "CPU Fan", 1200.5),
+                     sensor("/gpu-nvidia/0/fan/1", "Fan", "GPU Fan 1", 1700.0),
+                     sensor("/memory/dimm/1/temperature/0", "Temperature", "DIMM #1", 44.5),
+                     sensor("/memory/dimm/3/temperature/0", "Temperature", "DIMM #3", 46.0),
+                     sensor("/memory/dimm/3/temperature/3", "Temperature", "Critical High Limit", 95.0))
+        self.assertEqual(hardware_monitor.parse(known), {"cpu_fan": 1200.5, "ram_temp": 46.0})
+        unknown = tree(sensor("/lpc/it8696e/0/fan/1", "Fan", "Fan #2", 700.0),
+                       sensor("/lpc/it8696e/0/fan/0", "Fan", "Fan #1", 1100.0),
+                       sensor("/memory/dimm/1/temperature/0", "Temperature", "DIMM #1", None))
+        self.assertEqual(hardware_monitor.parse(unknown), {"cpu_fan": 1100.0})
+        self.assertEqual(hardware_monitor.parse(tree()), {})
+
     @unittest.skipUnless(os.name == "nt", "Windows only")
     def test_on_this_windows(self):
+        self.assertTrue(all(n >= 0 for n in computer.network_bytes()))
         used, total = computer.sensors()["ram"]
         self.assertTrue(0 < used < total)
         self.assertTrue(computer.editor_open(["nope.exe", Path(getattr(sys, "_base_executable", sys.executable)).name.upper()]))

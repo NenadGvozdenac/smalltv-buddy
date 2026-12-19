@@ -113,18 +113,23 @@ class ThisComputer(unittest.TestCase):
     def test_replaces_the_robot_whatever_claude_does(self):
         pc = {"cpu": 59, "gpu": 60}
         v = view.build(1000, CFG, [{"state": "needs_you", "ts": 999}], {}, {}, pc)
-        self.assertEqual(v, {"scene": "pc", **pc})
-        self.assertEqual(view.build(1000, CFG, [], {}, {}, {}), {"scene": "pc"})        # closed, but no sensors
+        self.assertEqual(v, {"scene": "pc", "page": "fans", **pc})
+        self.assertEqual(view.build(1000, CFG, [], {}, {}, {}), {"scene": "pc", "page": "fans"})    # closed, but no sensors
+
+    def test_pages_take_turns_every_ten_seconds(self):
+        got = [view.build(t, CFG, [], {}, {}, {})["page"] for t in (1000, 1009.9, 1010, 1019.9, 1020)]
+        self.assertEqual(got, ["fans", "fans", "memory", "memory", "fans"])
 
     def test_small_changes_are_ignored(self):
-        first = view.steady({"cpu": 59.4, "gpu": 60.0, "fan": 1742.0, "ram": [26.6, 31.1]}, {})
-        self.assertEqual(first, {"cpu": 59, "gpu": 60, "fan": 1740, "ram": [27, 31]})
-        self.assertEqual(view.steady({"cpu": 60.9, "gpu": 58.1, "fan": 1800.0, "ram": [27.9, 31.1]}, first), first)
-        self.assertEqual(view.steady({"cpu": 61.0, "gpu": 70.0, "fan": 1900.0, "ram": [12.2, 31.1]}, first),
-                         {"cpu": 61, "gpu": 70, "fan": 1900, "ram": [12, 31]})
+        first = view.steady({"cpu": 59.4, "gpu": 60.0, "gpu_fan": 1742.0, "ram": [26.6, 31.1], "net": [0.04, 20.0]}, {})
+        self.assertEqual(first, {"cpu": 59, "gpu": 60, "gpu_fan": 1740, "ram": [27, 31], "net": [0.0, 20.0]})
+        self.assertEqual(view.steady({"cpu": 59.9, "gpu": 59.1, "gpu_fan": 1775.0, "ram": [27.9, 31.1], "net": [0.1, 21.5]},
+                                     first), first)
+        self.assertEqual(view.steady({"cpu": 60.0, "gpu": 70.0, "gpu_fan": 1900.0, "ram": [12.2, 31.1], "net": [3.0, 25.0]},
+                                     first), {"cpu": 60, "gpu": 70, "gpu_fan": 1900, "ram": [12, 31], "net": [3.0, 25.0]})
 
     def test_a_fan_that_stops_shows_zero(self):
-        self.assertEqual(view.steady({"fan": 0.0}, {"fan": 60}), {"fan": 0})
+        self.assertEqual(view.steady({"cpu_fan": 0.0}, {"cpu_fan": 30}), {"cpu_fan": 0})
 
     def test_a_lost_sensor_is_not_kept(self):
         self.assertEqual(view.steady({"gpu": 60.0}, {"cpu": 59, "gpu": 60}), {"gpu": 60})
