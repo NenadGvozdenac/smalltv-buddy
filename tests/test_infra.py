@@ -59,6 +59,16 @@ class OnScreen(WithScreen):
         self.assertEqual((self.s["theme"], self.s["uploads"]), (3, 5))
         self.assertIn(self.s["img"].removeprefix("/image/"), LIVE)
 
+    def test_live_pictures_show_right_after_the_computer_starts(self):
+        with mock.patch("buddy.infra.screen.time.monotonic", return_value=5.0):
+            self.screen.show_live(b"x")
+            self.assertEqual(self.s["theme"], 3)
+            self.s["theme"] = 1                     # show() in between means looking again
+            self.screen.show(name(1), lambda: b"x")
+            self.s["theme"] = 1
+            self.screen.show_live(b"x")
+        self.assertEqual(self.s["theme"], 3)
+
     def test_never_deletes_what_isnt_ours(self):
         with self.assertRaises(ValueError):
             self.screen.delete("users-own.jpg")

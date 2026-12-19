@@ -17,11 +17,13 @@ KEEP_FREE = 300_000                 # bytes of the screen's storage we never use
 MAX_FILES = 24
 LIVE = ("bd_00000000000a.gif", "bd_00000000000b.gif")     # two that overwrite each other, for changing numbers
 
+NEVER = float("-inf")       # (not 0: this clock itself starts at 0 when the computer does)
+
 
 class Screen:
     def __init__(self, ip):
         self.ip = ip
-        self.live, self.checked = 0, 0.0
+        self.live, self.checked = 0, NEVER
 
     def get(self, path, timeout=6):
         with urllib.request.urlopen(f"http://{self.ip}{path}", timeout=timeout) as r:
@@ -70,7 +72,7 @@ class Screen:
     def show(self, name, make):
         """Show picture `name`; make() renders it, called only if the screen doesn't have it. True if uploaded."""
         self.take_over()
-        self.checked = 0.0
+        self.checked = NEVER
         used = [n for n in load(LRU).get("used", []) if n != name]
         have = self.files()
         fresh = name not in have
