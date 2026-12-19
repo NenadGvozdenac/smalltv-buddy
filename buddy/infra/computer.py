@@ -1,7 +1,7 @@
 """This computer: is the editor open, and how is it doing?
 
-The processor's and graphics card's temperatures and the card's fan come from MSI Afterburner's shared memory, which it
-publishes for other programs to read (no admin rights needed); memory use and the network's speed from Windows; the rest
+The processor's and graphics card's temperatures come from MSI Afterburner's shared memory, which it publishes for other
+programs to read (no admin rights needed); memory use and the network's speed from Windows; the rest
 from hardware_monitor.py. Everything here is Windows only; elsewhere the editor counts as open and there are no sensors.
 """
 
@@ -130,7 +130,7 @@ def _afterburner():
 
 
 def parse(block):
-    """{"cpu", "gpu": degrees, "gpu_fan": rpm of the fastest graphics card fan}, only what's there."""
+    """{"cpu", "gpu": degrees}, only what's there."""
     if len(block) < 32:
         return {}
     _, _, header, count, entry = struct.unpack_from("<5I", block)
@@ -145,8 +145,7 @@ def parse(block):
     def highest(pattern):
         return max((v for n, v in found.items() if re.fullmatch(pattern, n)), default=None)
 
-    out = {"cpu": found.get("CPU temperature", highest(r"CPU\d+ temperature")), "gpu": highest(r"GPU\d* temperature"),
-           "gpu_fan": highest(r"(GPU\d+ )?[Ff]an tachometer( \d+)?")}
+    out = {"cpu": found.get("CPU temperature", highest(r"CPU\d+ temperature")), "gpu": highest(r"GPU\d* temperature")}
     return {k: v for k, v in out.items() if v is not None}
 
 

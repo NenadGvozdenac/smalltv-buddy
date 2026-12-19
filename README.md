@@ -50,16 +50,14 @@ computer draws the animations and sends them over your local network.
 
 The robot only comes out while VS Code is open. The rest of the time the screen shows how the computer is doing:
 
-| | | |
-|:---:|:---:|:---:|
-| <img src="docs/pc.gif" width="200" alt="CPU and GPU temperatures with both fans"><br>Temperatures and fans | <img src="docs/pc-memory.gif" width="200" alt="The same temperatures with memory and network"><br>Ten seconds later: memory and network | <img src="docs/pc-hot.gif" width="200" alt="The same, running hot"><br>Amber from 70 °C, red from 85 °C |
-
-The temperatures always stay on top, with the time in the corner. Below them, the fans and memory + network take turns every 10 seconds.
+| | |
+|:---:|:---:|
+| <img src="docs/pc.gif" width="200" alt="CPU and GPU temperatures, memory and network"><br>Temperatures, memory and network | <img src="docs/pc-hot.gif" width="200" alt="The same, running hot"><br>Amber from 70 °C, red from 85 °C |
 
 | What | Where it comes from |
 |---|---|
-| CPU and GPU temperature, GPU fan | [MSI Afterburner](https://www.msi.com/Landing/afterburner), which has to be running |
-| CPU fan, memory temperature | [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (optional), running as administrator with *Options > Remote Web Server > Run* on |
+| CPU and GPU temperature | [MSI Afterburner](https://www.msi.com/Landing/afterburner), which has to be running |
+| Memory temperature | [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (optional), running as administrator with *Options > Remote Web Server > Run* on |
 | Memory in use, network speed | Windows |
 
 Whatever can't be read shows `--`. This part is Windows only: elsewhere the robot is always there.
@@ -160,7 +158,7 @@ Open-Meteo  -- temperature ----> degrees in your town --------+
   it's quiet, and not at all while the editor is closed. No prompt is sent, so it costs no tokens. The request isn't a documented API: if an update changes it, the
   bars show `--`.
 - **The computer's sensors** are read every second. The screen gets new numbers at most every 4 seconds, only on a real
-  change, plus one picture each time the lower half turns. Every picture is written to its flash memory, which wears out
+  change. Every picture is written to its flash memory, which wears out
   with use. Raise `pc_every_sec` to be gentler.
 - **Temperature** comes from [Open-Meteo](https://open-meteo.com) every 30 minutes, without an account. Only the town's
   name and coordinates are sent.

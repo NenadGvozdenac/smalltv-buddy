@@ -111,7 +111,7 @@ class ThisComputer(unittest.TestCase):
     def test_reads_afterburner(self):
         got = computer.parse(afterburner(CPU1_temperature=70, CPU_temperature=59.25, GPU_temperature=60, GPU_usage=97,
                                          Fan_speed=47, Fan_tachometer=1742, Fan_tachometer_2=1750))
-        self.assertEqual(got, {"cpu": 59.25, "gpu": 60, "gpu_fan": 1750})
+        self.assertEqual(got, {"cpu": 59.25, "gpu": 60})
 
     def test_missing_or_empty_sensors(self):
         self.assertEqual(computer.parse(b""), {})
@@ -137,17 +137,13 @@ class ThisComputer(unittest.TestCase):
 
         def tree(*sensors):
             return {"Text": "Sensor", "Children": [{"Text": "PC", "Children": list(sensors)}]}
-        known = tree(sensor("/lpc/it8696e/0/fan/0", "Fan", "System Fan #1", "700 RPM"),
-                     sensor("/lpc/it8696e/0/fan/2", "Fan", "CPU Fan", "1200 RPM"),
-                     sensor("/gpu-nvidia/0/fan/1", "Fan", "GPU Fan 1", "1700 RPM"),
+        known = tree(sensor("/gpu-nvidia/0/temperature/0", "Temperature", "GPU Core", "60.0 °C"),
                      sensor("/memory/dimm/1/temperature/0", "Temperature", "DIMM #1", "44.5 °C"),
                      sensor("/memory/dimm/3/temperature/0", "Temperature", "DIMM #3", "46,3 °C"),
                      sensor("/memory/dimm/3/temperature/3", "Temperature", "Critical High Limit", "95.0 °C"))
-        self.assertEqual(hardware_monitor.parse(known), {"cpu_fan": 1200, "ram_temp": 46.3})
-        unknown = tree(sensor("/lpc/it8696e/0/fan/1", "Fan", "Fan #2", "700 RPM"),
-                       sensor("/lpc/it8696e/0/fan/0", "Fan", "Fan #1", 1100.0),
-                       sensor("/memory/dimm/1/temperature/0", "Temperature", "DIMM #1", ""))
-        self.assertEqual(hardware_monitor.parse(unknown), {"cpu_fan": 1100.0})
+        self.assertEqual(hardware_monitor.parse(known), {"ram_temp": 46.3})
+        empty = tree(sensor("/memory/dimm/1/temperature/0", "Temperature", "DIMM #1", ""))
+        self.assertEqual(hardware_monitor.parse(empty), {})
         self.assertEqual(hardware_monitor.parse(tree()), {})
 
     @unittest.skipUnless(os.name == "nt", "Windows only")

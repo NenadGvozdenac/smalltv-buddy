@@ -13,7 +13,6 @@ LIMITS_OLD = 2 * 3600           # older than this and the numbers would mislead
 WEATHER_OLD = 3 * 3600
 MODES = ("normal", "gta")
 QUIET = ("pc", "sleep")                         # these also show the time, so they change every minute
-PAGES, PAGE_SECS = ("fans", "memory"), 10      # what takes turns below the computer's temperatures
 
 
 def current_state(session, now):
@@ -64,10 +63,9 @@ def outfit(temp, cfg):
 def steady(new, old):
     """The sensors, rounded, and only moving on a real change, or the screen would be redrawn for nothing."""
     out = {}
-    for key, step, digits in (("cpu", 1, 0), ("gpu", 1, 0), ("ram_temp", 1, 0), ("cpu_fan", 40, -1), ("gpu_fan", 40, -1)):
+    for key in ("cpu", "gpu", "ram_temp"):
         if key in new:
-            kept = key in old and abs(new[key] - old[key]) < step and bool(new[key]) == bool(old[key])
-            out[key] = old[key] if kept else int(round(new[key], digits))
+            out[key] = old[key] if key in old and abs(new[key] - old[key]) < 1 else round(new[key])
     if "ram" in new:
         used, total = new["ram"]
         before = old.get("ram", [None])[0]
@@ -83,7 +81,7 @@ def build(now, cfg, sessions, usage, weather, pc=None):
     closed; then they're all it shows."""
     temp, clock = temperature(weather, now, cfg), time.strftime("%H:%M", time.localtime(now))
     if pc is not None:
-        view = {"scene": "pc", "page": PAGES[int(now // PAGE_SECS) % 2], "time": clock, **pc}
+        view = {"scene": "pc", "time": clock, **pc}
         if cfg["mode"] in MODES[1:]:
             view["mode"] = cfg["mode"]
         return view

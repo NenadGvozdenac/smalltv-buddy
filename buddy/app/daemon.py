@@ -118,7 +118,7 @@ def daemon():
                 both = {view["scene"], shown["scene"]}
                 if both <= set(BUSY):
                     hold = HOLD
-                elif both == {"pc"} and view["page"] == shown["page"]:      # (the other page doesn't wait)
+                elif both == {"pc"}:
                     hold = cfg["pc_every_sec"]
             if view != shown and now - since >= hold:
                 t0 = time.time()

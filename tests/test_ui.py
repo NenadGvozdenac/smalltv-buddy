@@ -24,11 +24,6 @@ class Pictures(unittest.TestCase):
                 self.assertLess(len(data), 60_000)
                 self.assertEqual(data, render(view))
 
-    def test_only_the_computers_lower_half_takes_turns(self):
-        fans, memory = frames(VIEWS["pc"])[0][0], frames(VIEWS["pc-memory"])[0][0]
-        self.assertEqual(fans.crop((0, 0, 240, 145)).tobytes(), memory.crop((0, 0, 240, 145)).tobytes())
-        self.assertNotEqual(fans.crop((0, 148, 240, 232)).tobytes(), memory.crop((0, 148, 240, 232)).tobytes())
-
     def test_quiet_pictures_let_the_screens_clock_take_over(self):
         """Its countdown never runs out while more than two frames play."""
         for name, view in VIEWS.items():
