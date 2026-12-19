@@ -1,0 +1,110 @@
+"""The outside world, with stand-ins for the screen, Claude Code and the weather service."""
+
+import sys
+import time
+import unittest
+from unittest import mock
+
+from helpers import TMP, Sandbox, WithScreen
+
+from buddy.infra import sessions, store, usage, weather
+from buddy.infra.screen import MAX_FILES, Screen, is_smalltv
+
+FAKE_CLAUDE = '''
+import json, sys
+for line in sys.stdin:
+    m = json.loads(line)
+    print("not json")
+    r = {"subtype": "success", "request_id": m["request_id"], "response": {}}
+    if m["request"]["subtype"] == "get_usage":
+        r["response"] = {"rate_limits": %s}
+    print(json.dumps({"type": "control_response", "response": r}), flush=True)
+'''
+
+
+def name(n):
+    return f"bd_{n:012x}.gif"
+
+
+class OnScreen(WithScreen):
+    def setUp(self):
+        super().setUp()
+        self.screen = Screen(self.address)
+
+    def test_recognised(self):
+        self.assertTrue(is_smalltv(self.address))
+
+    def test_stored_pictures_are_reused(self):
+        self.assertTrue(self.screen.show(name(1), lambda: b"x"))
+        self.assertTrue(self.screen.show(name(2), lambda: b"x"))
+        self.assertFalse(self.screen.show(name(1), lambda: self.fail("rendered again")))
+        self.assertEqual((self.s["uploads"], self.s["img"], self.s["theme"]), (2, f"/image/{name(1)}", 3))
+
+    def test_full_storage_drops_the_oldest_of_ours_only(self):
+        for n in range(MAX_FILES + 5):
+            self.screen.show(name(n), lambda: b"x")
+        self.assertEqual(len(self.s["files"]), MAX_FILES + 1)
+        self.assertNotIn(name(0), self.s["files"])
+        self.s["total"] = 400_000
+        self.screen.show(name(99), lambda: b"x" * 90_000)
+        self.assertIn("users-own.jpg", self.s["files"])
+
+    def test_never_deletes_what_isnt_ours(self):
+        with self.assertRaises(ValueError):
+            self.screen.delete("users-own.jpg")
+
+    def test_gives_the_screen_back(self):
+        self.screen.show(name(1), lambda: b"x")
+        self.screen.give_back()
+        self.assertEqual((self.s["theme"], self.s["autoplay"], self.s["i_i"]), (1, 1, 5))
+
+
+class Sessions(Sandbox):
+    def test_round_trip(self):
+        sessions.update("a/../b", lambda rec: {"state": "working", "ts": 5})
+        self.assertEqual([p.name for p in store.SESSIONS.iterdir()], ["ab.json"])
+        sessions.update("ab", lambda rec: None)         # no change
+        self.assertEqual(sessions.read_all(), [{"state": "working", "ts": 5}])
+        sessions.remove("ab")
+        self.assertEqual(sessions.read_all(), [])
+
+    def test_esc_is_seen_in_the_transcript(self):
+        t = TMP / "t.jsonl"
+        for text, want in (("[Request interrupted by user]", True), ("hello", None)):
+            t.write_text('{"type":"user","message":{"content":[{"type":"text","text":"' + text + '"}]}}\n')
+            sessions.update("a", lambda rec: {"state": "thinking", "ts": time.time() - 5, "transcript": str(t)})
+            self.assertEqual(sessions.read_all()[0].get("interrupted"), want)
+
+
+class Usage(Sandbox):
+    def ask(self, limits):
+        script = TMP / "claude.py"
+        script.write_text(FAKE_CLAUDE % limits, encoding="utf-8")
+        return usage.fetch(command=[sys.executable, str(script)])
+
+    def test_asks_claude_code(self):
+        got = self.ask({"five_hour": {"utilization": 6.8, "resets_at": "2026-12-19T15:50:00+00:00"}})
+        self.assertEqual(got, {"5h": {"pct": 7, "reset": 1797695400.0}})
+
+    def test_no_limits_is_an_error_not_zero(self):
+        with self.assertRaises(ValueError):
+            self.ask({})
+
+
+class Weather(Sandbox):
+    def test_find_city_and_fetch(self):
+        with mock.patch.object(weather, "_get", return_value={"results": [
+                {"name": "Belgrade", "country": "Serbia", "latitude": 44.80401, "longitude": 20.46513}]}):
+            city = weather.find_city("Belgrade")
+        self.assertEqual(city, {"name": "Belgrade, Serbia", "lat": 44.8, "lon": 20.47})
+        with mock.patch.object(weather, "_get", return_value={"current": {"temperature_2m": -3.4}}) as get:
+            self.assertEqual(weather.fetch(city), -3.4)
+        self.assertEqual((get.call_args.kwargs["latitude"], get.call_args.kwargs["longitude"]), (44.8, 20.47))
+
+    def test_unknown_city(self):
+        with mock.patch.object(weather, "_get", return_value={}):
+            self.assertIsNone(weather.find_city("Nowhere"))
+
+
+if __name__ == "__main__":
+    unittest.main()

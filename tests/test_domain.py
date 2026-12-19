@@ -1,0 +1,126 @@
+"""The rules: events in, records and views out."""
+
+import time
+import unittest
+
+from helpers import CFG
+
+from buddy.domain import events, view
+
+CITY = {"name": "X", "lat": 1, "lon": 2}
+
+
+def play(steps, rec=None, t=1000.0):
+    """Feeds events one second apart."""
+    rec = rec or {}
+    for n, (kind, extra) in enumerate(steps):
+        rec = events.apply(rec, {"hook_event_name": kind, "cwd": "C:\\x\\Proj", **extra}, t + n) or rec
+    return rec
+
+
+def show(now, *sessions, usage=None, weather=None, **cfg):
+    return view.build(now, {**CFG, **cfg}, list(sessions), usage or {}, weather or {})
+
+
+class Events(unittest.TestCase):
+    def test_a_turn(self):
+        r = play([("SessionStart", {}), ("UserPromptSubmit", {})])
+        self.assertEqual((r["state"], r["project"]), ("thinking", "Proj"))
+        r = play([("PreToolUse", {"tool_name": "Edit"})], r)
+        self.assertEqual((r["state"], r["tool"]), ("working", "edit"))
+        r = play([("Stop", {})], r, 1400)
+        self.assertEqual((r["state"], r["took"]), ("done", 399))
+
+    def test_tool_categories(self):
+        for tool, want in {"Write": "edit", "PowerShell": "run", "Grep": "read", "WebSearch": "web", "Agent": "agent",
+                           "mcp__playwright__browser_click": "web", "Skill": "other"}.items():
+            with self.subTest(tool):
+                self.assertEqual(events.category(tool), want)
+
+    def test_needs_you_ends_when_answered(self):
+        r = play([("PreToolUse", {"tool_name": "Bash"}), ("PermissionRequest", {"tool_name": "Bash"})])
+        self.assertEqual((r["state"], r["ask"]), ("needs_you", "approval"))
+        self.assertEqual(play([("PostToolUse", {"tool_name": "Bash"})], r)["state"], "thinking")
+
+    def test_a_question_stays_a_question(self):
+        ask = {"tool_name": "AskUserQuestion"}
+        r = play([("PreToolUse", ask), ("PermissionRequest", ask), ("Notification", {"notification_type": "permission_prompt"})])
+        self.assertEqual((r["state"], r["ask"]), ("needs_you", "question"))
+
+    def test_compacting_returns_to_work(self):
+        r = play([("PreCompact", {})])
+        self.assertEqual(r["state"], "compacting")
+        self.assertEqual(play([("SessionStart", {"source": "compact"})], r)["state"], "thinking")
+
+    def test_subagents_dont_disturb(self):
+        sub = {"hook_event_name": "PreToolUse", "tool_name": "Read", "agent_id": "a"}
+        self.assertIsNone(events.apply(play([("UserPromptSubmit", {}), ("Stop", {})]), sub, 5))
+        self.assertIsNone(events.apply(play([("PermissionRequest", {"tool_name": "Bash"})]), sub, 5))
+
+    def test_unknown_event_changes_nothing(self):
+        self.assertIsNone(events.apply({"state": "done"}, {"hook_event_name": "SomethingNew"}, 5))
+
+    def test_reactions(self):
+        for cmd, out, failed, want in (
+                ("git commit -m x", "", False, "party"), ("git -C dir push", "", False, "party"),
+                ("git commit -m x", "nothing to commit", False, None), ("git stash push", "", False, None),
+                ("python -m pytest", "5 passed, 0 failed", False, "passed"), ("npm test", "2 failed", False, None),
+                ("ls", "", False, None), ("ls nope", "", True, "error")):
+            with self.subTest(cmd=cmd, out=out):
+                ev = {"tool_name": "Bash", "tool_input": {"command": cmd}, "tool_response": out}
+                self.assertEqual(events.reaction(ev, failed), want)
+
+
+class Views(unittest.TestCase):
+    def test_nothing_running_sleeps(self):
+        self.assertEqual(show(1000), {"scene": "sleep", "project": "", "limits": {}})
+
+    def test_waiting_session_wins(self):
+        v = show(1000, {"state": "needs_you", "ask": "plan", "ts": 900, "project": "A"},
+                 {"state": "working", "tool": "run", "ts": 999, "project": "B"})
+        self.assertEqual((v["scene"], v["ask"], v["project"], v["sessions"]), ("needs_you", "plan", "A", 2))
+
+    def test_done_then_sleep_then_clock(self):
+        s = {"state": "done", "took": 130, "ts": 1000, "project": "A"}
+        self.assertEqual(show(1010, s)["minutes"], 2)
+        self.assertEqual(show(1600, s)["scene"], "sleep")
+        self.assertIsNone(show(1600, s, clock_after_min=5))
+
+    def test_reaction_is_short(self):
+        s = {"state": "thinking", "ts": 1000, "reaction": {"kind": "party", "ts": 1000}}
+        self.assertEqual(show(1003, s)["scene"], "party")
+        self.assertEqual(show(1020, s)["scene"], "thinking")
+
+    def test_interrupted_or_stale_work_is_over(self):
+        self.assertEqual(show(1000, {"state": "thinking", "ts": 999, "interrupted": True})["scene"], "sleep")
+        self.assertEqual(show(1000 + 2 * 3600, {"state": "working", "ts": 1000})["scene"], "sleep")
+
+    def test_limits(self):
+        now = time.time()
+        usage = {"ts": now, "5h": {"pct": 44, "reset": now + 60}, "7d": {"pct": 90, "reset": now - 1}}
+        got = view.limits(usage, now)
+        self.assertEqual((got["5h"][0], got["7d"]), (44, [0, ""]))      # the second window has started over
+        self.assertRegex(got["5h"][1], r"^\d\d:\d\d$")
+        self.assertEqual(view.limits(usage, now + 3 * 3600), {})        # too old to trust
+
+
+class Weather(unittest.TestCase):
+    def wears(self, temp, city=CITY, age=10, **cfg):
+        v = show(1000 + age, weather={"ts": 1000, "city": CITY, "temp": temp}, city=city, **cfg)
+        return v.get("temp"), v.get("wear")
+
+    def test_dressed_for_the_weather(self):
+        self.assertEqual(self.wears(-0.6), (-1, "winter"))
+        self.assertEqual(self.wears(0.0), (0, None))
+        self.assertEqual(self.wears(24.9), (25, None))
+        self.assertEqual(self.wears(25.0), (25, "summer"))
+        self.assertEqual(self.wears(21, warm_from=20), (21, "summer"))
+
+    def test_no_town_another_town_or_old_reading(self):
+        self.assertEqual(self.wears(-5, city=None), (None, None))
+        self.assertEqual(self.wears(-5, city={**CITY, "name": "Y"}), (None, None))
+        self.assertEqual(self.wears(-5, age=4 * 3600), (None, None))
+
+
+if __name__ == "__main__":
+    unittest.main()

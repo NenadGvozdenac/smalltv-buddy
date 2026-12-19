@@ -1,6 +1,6 @@
 """Every picture the screen can show, for previews and tests."""
 
-from buddy.render import ASKS, FRAMES, SIZE, TOOLS, frames, render
+from buddy.ui.render import ASKS, FRAMES, SIZE, TOOLS, frames, render
 
 P = {"project": "my-project", "temp": 14, "limits": {"5h": [42, "16:50"], "7d": [63, "Tue 13:00"]}}
 COLD, WARM = {"temp": -4, "wear": "winter"}, {"temp": 31, "wear": "summer"}

@@ -15,7 +15,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from buddy.store import LIMITS, STATE, log, save
+from buddy.infra.store import LIMITS, STATE, log, save
 
 ACTIVE_EVERY, QUIET_EVERY = 3 * 60, 15 * 60
 WINDOWS = {"5h": "five_hour", "7d": "seven_day"}
@@ -43,15 +43,15 @@ def parse(rate_limits):
     return out
 
 
-def fetch(timeout=40):
+def fetch(timeout=40, command=None):
     """{"5h": {"pct", "reset"}, "7d": {...}}. Raises OSError or ValueError when it can't be read."""
-    exe = find_claude()
-    if not exe:
+    command = command or [find_claude()]
+    if not command[0]:
         raise OSError("Claude Code not found")
     STATE.mkdir(parents=True, exist_ok=True)
     env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE" and not k.startswith("CLAUDE_CODE_")}
     # no settings (so none of the hooks, ours included), no MCP servers, nothing saved to the session history
-    p = subprocess.Popen([exe, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+    p = subprocess.Popen([*command, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
                           "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence"],
                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env,
                          cwd=str(STATE), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -81,6 +81,7 @@ def fetch(timeout=40):
             p.wait(5)
         except (OSError, subprocess.TimeoutExpired):
             p.kill()
+        p.stdout.close()
 
 
 def keep_fresh(stopped, quiet_for):

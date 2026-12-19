@@ -5,7 +5,7 @@ import os
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 ENTRY = ROOT / "smalltv.py"
 
 # Outside the project folder on purpose: it changes constantly and the project lives in OneDrive.
@@ -13,6 +13,7 @@ _default = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".cache") / "sma
 STATE = Path(os.environ.get("SMALLTV_DIR") or _default)
 SESSIONS = STATE / "sessions"
 LIMITS = STATE / "limits.json"
+WEATHER = STATE / "weather.json"
 CONFIG = STATE / "config.json"
 ORIGINAL = STATE / "original.json"      # the screen's own theme settings, to give back later
 LRU = STATE / "on_device.json"

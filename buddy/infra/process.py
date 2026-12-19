@@ -7,7 +7,7 @@ import sys
 import time
 from pathlib import Path
 
-from buddy.store import DISABLED, ENTRY, PORT
+from buddy.infra.store import DISABLED, ENTRY, PORT
 
 
 def running():

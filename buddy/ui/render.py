@@ -50,7 +50,10 @@ def wave(i, phase=0.0):
 
 def robot(d, x, i, p=3, dy=0, eyes="open", left="down", right="down", step=None, tip=GLOW,
           wear=None):
-    """x = its centre, p = pixel size, wear = "winter", "summer" or None. Everything sits on a grid of p-sized cells, measured up from its feet."""
+    """x = its centre, p = pixel size, wear = "winter", "summer" or None.
+
+    Everything sits on a grid of p-sized cells, measured up from its feet.
+    """
     y = GROUND - dy
 
     def cell(gx, gy, w, h, color):
@@ -268,7 +271,7 @@ def scene_of(view):
             bot(d, 100, i, dy=0 if wave(i) < 0 else 1, eyes="closed", tip=SHADE)
             for k in range(3):
                 t = (i / FRAMES + k / 3) % 1
-                shade = tuple(int(b + (c - b) * math.sin(math.pi * t)) for b, c in zip(BG, WHITE))
+                shade = tuple(int(b + (c - b) * math.sin(math.pi * t)) for b, c in zip(BG, WHITE, strict=True))
                 d.text((138 + 44 * t + 4 * math.sin(6 * t), 66 - 40 * t), "Z", font=font(13 + int(12 * t)), fill=shade)
     return head, detail, color, draw
 

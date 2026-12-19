@@ -5,10 +5,9 @@ import time
 import urllib.parse
 import urllib.request
 
-from buddy.store import STATE, config, load, log, save
+from buddy.infra.store import WEATHER, config, load, log, save
 
-WEATHER = STATE / "weather.json"
-EVERY, RETRY, OLD = 30 * 60, 5 * 60, 3 * 3600
+EVERY, RETRY = 30 * 60, 5 * 60
 
 
 def _get(url, **params):
@@ -30,21 +29,6 @@ def fetch(city):
     got = _get("https://api.open-meteo.com/v1/forecast", latitude=city["lat"], longitude=city["lon"],
                current="temperature_2m")
     return float(got["current"]["temperature_2m"])
-
-
-def temperature(now, cfg):
-    """Degrees Celsius, or None when no town is set or the last reading is too old."""
-    w = load(WEATHER)
-    if not cfg["city"] or w.get("city") != cfg["city"] or now - w.get("ts", 0) > OLD:
-        return None
-    return w["temp"]
-
-
-def outfit(temp, cfg):
-    """Below freezing: a hat and a scarf. Warm: swimwear."""
-    if temp is None:
-        return None
-    return "winter" if temp < cfg["cold_below"] else "summer" if temp >= cfg["warm_from"] else None
 
 
 def keep_fresh(stopped):

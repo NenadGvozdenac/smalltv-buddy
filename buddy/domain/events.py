@@ -1,12 +1,8 @@
-"""Claude Code side: each hook event updates one small file per session. Prints nothing, never fails loudly."""
+"""What each Claude Code hook event means for its session. Pure rules: a record and an event in, a record out."""
 
 import json
 import re
-import sys
-import time
 from pathlib import PureWindowsPath
-
-from buddy.store import SESSIONS, load, save
 
 SHELLS = ("Bash", "PowerShell")
 TEST_RE = re.compile(r"\b(pytest|unittest|jest|vitest|phpunit|ctest|(npm|pnpm|yarn|bun)\s+(run\s+)?test"
@@ -93,20 +89,3 @@ def apply(rec, ev, now):
         rec["transcript"] = ev["transcript_path"]
     rec["state"], rec["ts"] = state, now
     return rec
-
-
-def hook():
-    ev = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
-    sid = "".join(c for c in str(ev.get("session_id") or "") if c.isalnum() or c in "-_")[:64]
-    if not sid:
-        return
-    path = SESSIONS / f"{sid}.json"
-    if ev.get("hook_event_name") == "SessionEnd":
-        path.unlink(missing_ok=True)
-        return
-    rec = apply(load(path), ev, time.time())
-    if rec:
-        save(path, rec)
-    if ev.get("hook_event_name") in ("SessionStart", "UserPromptSubmit"):
-        from buddy.process import ensure_running
-        ensure_running()

@@ -8,7 +8,7 @@ import urllib.request
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
-from buddy.store import LRU, ORIGINAL, load, save
+from buddy.infra.store import LRU, ORIGINAL, load, save
 
 ALBUM = 3                           # the theme that shows uploaded pictures
 OURS = re.compile(r"bd_[0-9a-f]{12}\.gif")
@@ -16,7 +16,7 @@ KEEP_FREE = 300_000                 # bytes of the screen's storage we never use
 MAX_FILES = 24
 
 
-class Device:
+class Screen:
     def __init__(self, ip):
         self.ip = ip
 
@@ -85,7 +85,7 @@ class Device:
 
 def is_smalltv(ip, timeout=2):
     try:
-        return "SmallTV" in Device(ip).get("/v.json", timeout=timeout)
+        return "SmallTV" in Screen(ip).get("/v.json", timeout=timeout)
     except (OSError, ValueError):
         return False
 
@@ -100,4 +100,4 @@ def discover():
         return None
     ips = [f"{prefix}.{i}" for i in range(1, 255)]
     with ThreadPoolExecutor(64) as ex:
-        return next((ip for ip, ok in zip(ips, ex.map(is_smalltv, ips)) if ok), None)
+        return next((ip for ip, ok in zip(ips, ex.map(is_smalltv, ips), strict=True) if ok), None)
