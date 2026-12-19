@@ -59,15 +59,31 @@ class OnScreen(WithScreen):
         self.assertEqual((self.s["theme"], self.s["uploads"]), (3, 5))
         self.assertIn(self.s["img"].removeprefix("/image/"), LIVE)
 
-    def test_live_pictures_show_right_after_the_computer_starts(self):
-        with mock.patch("buddy.infra.screen.time.monotonic", return_value=5.0):
-            self.screen.show_live(b"x")
-            self.assertEqual(self.s["theme"], 3)
-            self.s["theme"] = 1                     # show() in between means looking again
-            self.screen.show(name(1), lambda: b"x")
-            self.s["theme"] = 1
-            self.screen.show_live(b"x")
-        self.assertEqual(self.s["theme"], 3)
+    def test_the_screens_clock_comes_two_minutes_after_the_last_sign(self):
+        """i_i is when it comes, counted in seconds since the picture came up."""
+        with mock.patch("buddy.infra.screen.time.time") as clock:
+            def at(t, do=self.screen.stay):
+                clock.return_value = t
+                do()
+                self.assertEqual((self.s["clock"], self.s["sw_en"], self.s["autoplay"]), (False, "1", 0))
+                return self.s["i_i"], self.s["entered"]
+            self.assertEqual(at(1000.0, lambda: self.screen.show(name(1), lambda: b"x")), (120, 1))
+            self.assertEqual(at(1039.0), (120, 1))                      # not time for a sign yet
+            self.assertEqual(at(1041.0), (161, 1))
+            self.assertEqual(at(1082.0, lambda: self.screen.show_live(b"x")), (202, 1))
+            for t in range(1123, 4600, 41):
+                self.assertEqual(at(t), (t - 1000 + 120, 1))
+            self.assertEqual(at(4605.0), (120, 2))                      # starts over every hour
+            for n, do in enumerate((lambda: self.screen.show(name(1), lambda: b"x"), lambda: self.screen.show_live(b"x"),
+                                    self.screen.stay)):
+                self.s["clock"] = True                                  # the computer slept, or was off
+                self.assertEqual(at(10_000.0 + n * 500, do), (120, 3 + n))
+
+    def test_the_screens_own_town(self):
+        self.screen.set_city({"name": "Belgrade, Serbia", "code": "RS"})
+        self.assertEqual(self.s["city"], "Belgrade,RS")
+        self.screen.set_city({"name": "New York"})      # saved before we kept the country's code
+        self.assertEqual(self.s["city"], "New York")
 
     def test_never_deletes_what_isnt_ours(self):
         with self.assertRaises(ValueError):
@@ -77,6 +93,7 @@ class OnScreen(WithScreen):
         self.screen.show(name(1), lambda: b"x")
         self.screen.give_back()
         self.assertEqual((self.s["theme"], self.s["autoplay"], self.s["i_i"]), (1, 1, 5))
+        self.assertEqual((self.s["list"], self.s["sw_en"], self.s["sw_i"], self.s["clock"]), ("1,0,0,0,0,0,0", "0", "10", True))
 
 
 def afterburner(**sensors):
@@ -181,9 +198,9 @@ class Usage(Sandbox):
 class Weather(Sandbox):
     def test_find_city_and_fetch(self):
         with mock.patch.object(weather, "_get", return_value={"results": [
-                {"name": "Belgrade", "country": "Serbia", "latitude": 44.80401, "longitude": 20.46513}]}):
+                {"name": "Belgrade", "country": "Serbia", "country_code": "RS", "latitude": 44.80401, "longitude": 20.46513}]}):
             city = weather.find_city("Belgrade")
-        self.assertEqual(city, {"name": "Belgrade, Serbia", "lat": 44.8, "lon": 20.47})
+        self.assertEqual(city, {"name": "Belgrade, Serbia", "code": "RS", "lat": 44.8, "lon": 20.47})
         with mock.patch.object(weather, "_get", return_value={"current": {"temperature_2m": -3.4}}) as get:
             self.assertEqual(weather.fetch(city), -3.4)
         self.assertEqual((get.call_args.kwargs["latitude"], get.call_args.kwargs["longitude"]), (44.8, 20.47))

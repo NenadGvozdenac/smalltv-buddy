@@ -16,12 +16,12 @@ def _get(url, **params):
 
 
 def find_city(name):
-    """{"name", "lat", "lon"} of the best match, or None."""
+    """{"name", "code", "lat", "lon"} of the best match, or None."""
     hits = _get("https://geocoding-api.open-meteo.com/v1/search", name=name, count=1, language="en").get("results")
     if not hits:
         return None
     h = hits[0]
-    return {"name": f"{h['name']}, {h.get('country', '')}".rstrip(", "),
+    return {"name": f"{h['name']}, {h.get('country', '')}".rstrip(", "), "code": h.get("country_code", ""),
             "lat": round(h["latitude"], 2), "lon": round(h["longitude"], 2)}
 
 

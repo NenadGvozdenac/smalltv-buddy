@@ -30,7 +30,8 @@ from buddy.ui.palette import (
     WHITE,
 )
 
-VERSION = 3                 # raise after changing how anything looks, so stored pictures are redrawn
+VERSION = 4                 # raise after changing how anything looks, so stored pictures are redrawn
+ASLEEP_MS = 600
 TOOLS = {"edit": ("Writing code", "editing files", BLUE), "run": ("Running", "command in progress", GREEN),
          "read": ("Reading", "looking through code", AMBER), "web": ("Browsing", "looking on the web", BLUE),
          "agent": ("Delegating", "a helper is on it", PINK), "other": ("Working", "using a tool", SHELL)}
@@ -348,7 +349,7 @@ def base(view, head, detail, color):
     return im
 
 
-def frames(view):
+def draw(view):
     if view["scene"] == "pc":
         return pc.frames(view, font)
     head, detail, color, draw = scene_of(view)
@@ -363,14 +364,23 @@ def frames(view):
     return out
 
 
+def frames(view):
+    """The pictures, and how long each one shows. Asleep or on the computer's screen there are at most two: only then can the
+    screen switch to its own clock by itself once the computer is gone (see Screen)."""
+    if view["scene"] == "pc":
+        return pc.frames(view, font), FRAME_MS
+    ims = draw(view)
+    return ([ims[0], ims[len(ims) // 2]], ASLEEP_MS) if view["scene"] == "sleep" else (ims, FRAME_MS)
+
+
 def render(view):
     """The finished GIF. One palette for all frames, so still areas stay perfectly still."""
-    ims = frames(view)
+    ims, ms = frames(view)
     sheet = Image.new("RGB", (SIZE * 4, SIZE))
     for k in range(4):
         sheet.paste(ims[k * len(ims) // 4], (SIZE * k, 0))
     pal = sheet.quantize(colors=96, method=Image.Quantize.MEDIANCUT)
     q = [im.quantize(palette=pal, dither=Image.Dither.NONE) for im in ims]
     buf = io.BytesIO()
-    q[0].save(buf, "GIF", save_all=True, append_images=q[1:], duration=FRAME_MS, loop=0, optimize=False, disposal=1)
+    q[0].save(buf, "GIF", save_all=True, append_images=q[1:], duration=ms, loop=0, optimize=False, disposal=1)
     return buf.getvalue()

@@ -37,7 +37,7 @@ def sheet(folder):
     out = Image.new("RGB", (cell * cols, cell * -(-len(VIEWS) // cols)), (90, 90, 90))
     for n, (name, view) in enumerate(VIEWS.items()):
         (folder / f"{name}.gif").write_bytes(render(view))
-        ims = frames(view)
+        ims, _ = frames(view)
         out.paste(ims[len(ims) // 3], (n % cols * cell + 4, n // cols * cell + 4))
     path = folder / "overview.png"
     out.save(path)

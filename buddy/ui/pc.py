@@ -7,9 +7,8 @@ from PIL import Image, ImageDraw
 
 from buddy.ui.palette import AMBER, BG, GREEN, LINE, PANEL, PINK, RED, SHELL, SIZE, SOFT, WHITE
 
-# Short frames on purpose: the screen only takes in a new picture between two frames, so a still one would be slow to replace
-# (measured: 2 s with 130 ms frames, 4.5 s with 1 s frames). The fans have four blades, so a quarter turn already loops.
-FRAMES = 4
+# The fans have four blades, so two pictures an eighth of a turn apart look like turning. No more than two: see render.frames.
+FRAMES = 2
 WARM, HOT = 70, 85      # degrees
 LEFT, RIGHT, TOP, BOTTOM = 6, 123, 150, 231
 
@@ -79,16 +78,17 @@ def still(view, font, accent):
 def frames(view, font):
     accent = PINK if view.get("mode") == "gta" else SHELL
     base, fans, out = still(view, font, accent), view.get("page") != "memory", []
-    for i in range(FRAMES):
+    d = ImageDraw.Draw(base)
+    for x, on in ((112, fans), (124, not fans)):                # which page this is
+        d.rectangle([x, 235, x + 3, 238], fill=WHITE if on else LINE)
+    if not fans:
+        ram_tile(d, LEFT, view, accent, font)
+        network_tile(d, RIGHT, view.get("net"), accent, font)
+        return [base]
+    for i in range(FRAMES if view.get("cpu_fan") or view.get("gpu_fan") else 1):
         im = base.copy()
         d = ImageDraw.Draw(im)
-        if fans:
-            fan_tile(d, LEFT, "CPU FAN", view.get("cpu_fan"), accent, font, i)
-            fan_tile(d, RIGHT, "GPU FAN", view.get("gpu_fan"), accent, font, i)
-        else:
-            ram_tile(d, LEFT, view, accent, font)
-            network_tile(d, RIGHT, view.get("net"), accent, font)
-        for x, on in ((112, fans), (124, not fans)):            # which page this is; the dot's pulse keeps the frames short
-            d.rectangle([x, 235, x + 3, 238], fill=(SOFT, accent, WHITE, accent)[i] if on else LINE)
+        fan_tile(d, LEFT, "CPU FAN", view.get("cpu_fan"), accent, font, i)
+        fan_tile(d, RIGHT, "GPU FAN", view.get("gpu_fan"), accent, font, i)
         out.append(im)
     return out

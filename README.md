@@ -134,6 +134,7 @@ They live in `%LOCALAPPDATA%\smalltv-buddy\config.json` (elsewhere: `~/.cache/sm
 |---|---|---|
 | `pc_stats` | `true` | Show the computer's temperatures while the editor is closed; `false` keeps the robot |
 | `pc_every_sec` | `4` | How often the computer's numbers may change on the screen |
+| `away_sec` | `120` | Seconds after a power cut or a crash until the screen shows its own clock (30 or more) |
 | `monitor_url` | `http://127.0.0.1:8085/data.json` | LibreHardwareMonitor's web server |
 | `editors` | `["Code.exe"]` | The programs that bring the robot out |
 | `mode` | `normal` | How it looks: `normal` or `gta` |
@@ -163,7 +164,17 @@ Open-Meteo  -- temperature ----> degrees in your town --------+
 - **Temperature** comes from [Open-Meteo](https://open-meteo.com) every 30 minutes, without an account. Only the town's
   name and coordinates are sent.
 
-When the computer shuts down, the screen keeps the last picture until the updater runs again.
+### When the computer is off
+
+The screen shows its own clock, with the time and the weather in your town. It returns to the robot when the computer does.
+
+- **Shutting down, restarting or going to sleep** (Windows): right away.
+- **A power cut or a crash:** about two minutes after the last sign of life. The screen does this by itself, but only from the
+  computer's temperatures or the sleeping robot. If the robot was in the middle of something, it stays.
+
+The second one uses the stock firmware's own theme switching: the updater moves its deadline every 40 seconds, and the
+firmware ignores it while a picture of more than two frames plays. `city` also sets
+the town on the screen, which comes set to Seoul. `off` puts back every other setting it changed, but leaves the town.
 
 ## Changing it
 

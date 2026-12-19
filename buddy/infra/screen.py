@@ -12,18 +12,18 @@ from concurrent.futures import ThreadPoolExecutor
 from buddy.infra.store import LRU, ORIGINAL, load, save
 
 ALBUM = 3                           # the theme that shows uploaded pictures
+CLOCK = "1,0,0,0,0,0,0"             # its themes that may take over when the computer is gone: the first, time and weather
 OURS = re.compile(r"bd_[0-9a-f]{12}\.gif")
+RESTART = 3600                      # seconds; how far the screen's deadline may move before we start over
 KEEP_FREE = 300_000                 # bytes of the screen's storage we never use
 MAX_FILES = 24
 LIVE = ("bd_00000000000a.gif", "bd_00000000000b.gif")     # two that overwrite each other, for changing numbers
 
-NEVER = float("-inf")       # (not 0: this clock itself starts at 0 when the computer does)
-
 
 class Screen:
-    def __init__(self, ip):
-        self.ip = ip
-        self.live, self.checked = 0, NEVER
+    def __init__(self, ip, away=120):
+        self.ip, self.away = ip, away           # away: seconds without us until the screen shows its own clock
+        self.live, self.name, self.alive, self.entered = 0, None, 0.0, 0.0
 
     def get(self, path, timeout=6):
         with urllib.request.urlopen(f"http://{self.ip}{path}", timeout=timeout) as r:
@@ -50,29 +50,77 @@ class Screen:
         with urllib.request.urlopen(req, timeout=40) as r:
             r.read()
 
-    def take_over(self):
-        """Switch to the picture theme, remembering what was there before."""
-        theme = self.json("/app.json").get("theme")
-        if theme == ALBUM and ORIGINAL.exists():
-            return
+    def remember(self):
+        """Keep the screen's own settings, to give them back later."""
         if not ORIGINAL.exists():
             album = self.json("/album.json")
-            save(ORIGINAL, {"theme": theme, "autoplay": album.get("autoplay", 0), "i_i": album.get("i_i", 30)})
-        self.get("/set?i_i=30&autoplay=0")
-        self.get(f"/set?theme={ALBUM}")
+            save(ORIGINAL, {"theme": self.json("/app.json").get("theme"), "autoplay": album.get("autoplay", 0),
+                            "i_i": album.get("i_i", 30), **self.json("/theme_list.json")})
+
+    def switching(self, on, themes=CLOCK, secs=10):
+        self.get(f"/set?theme_list={themes}&sw_en={on}&theme_interval={secs}")
+
+    # The screen shows its own clock once the computer is gone, without needing us to notice. Measured on firmware
+    # Ultra-V9.0.54, not documented: with theme switching on, the picture theme gives way to the listed ones i_i seconds (the
+    # album's interval, not theme_interval) after it came up. Nothing restarts that count except leaving the picture theme
+    # and coming back, so each sign of life moves the deadline instead. A picture of more than two frames holds the switch
+    # off for as long as it plays. /app.json still names the picture theme while the clock shows, so it can't tell.
+
+    def holding(self):
+        """Is it certainly still on our picture?"""
+        now = time.time()
+        return 0 <= now - self.alive < self.away * 3 / 4 and 0 <= now - self.entered < RESTART
+
+    def pick(self):
+        self.get("/set?img=" + urllib.parse.quote(f"/image/{self.name}", safe=""))
+
+    def play(self, name):
+        """Show a stored picture."""
+        self.name = name
+        if self.holding():
+            self.pick()
+        self.stay()
+
+    def stay(self):
+        """A sign of life, when it's time for one."""
+        now = time.time()
+        if self.holding():
+            if now - self.alive >= self.away / 3:
+                self.get(f"/set?i_i={int(now - self.entered) + self.away}&autoplay=0")
+                self.alive = now
+        elif self.name:
+            self.remember()
+            self.switching(0)                           # (with it on, the picture theme wouldn't come back)
+            self.get(f"/set?i_i={self.away}&autoplay=0")
+            self.get("/set?theme=1")
+            self.get(f"/set?theme={ALBUM}")
+            self.pick()
+            self.switching(1)
+            self.entered = self.alive = now
+
+    def clock(self):
+        """The computer is about to go: show the screen's own clock now. The next picture brings us back."""
+        self.alive = 0.0
+        self.get("/set?theme=1", timeout=3)
+
+    def set_city(self, city):
+        """The town for the screen's own clock and weather; its time zone follows."""
+        wanted = ",".join(filter(None, (city["name"].split(",")[0], city.get("code"))))
+        if self.json("/city.json").get("cd") != wanted:
+            self.get("/set?" + urllib.parse.urlencode({"cd1": wanted, "cd2": 1000}))
 
     def give_back(self):
+        self.name, self.alive = None, 0.0
         o = load(ORIGINAL)
         if not o:
             return
+        self.switching(o.get("sw_en", 0), o.get("list", CLOCK), o.get("sw_i", 10))
         self.get(f"/set?i_i={o['i_i']}&autoplay={o['autoplay']}")
         self.get(f"/set?theme={o['theme']}")
         ORIGINAL.unlink(missing_ok=True)
 
     def show(self, name, make):
         """Show picture `name`; make() renders it, called only if the screen doesn't have it. True if uploaded."""
-        self.take_over()
-        self.checked = NEVER
         used = [n for n in load(LRU).get("used", []) if n != name]
         have = self.files()
         fresh = name not in have
@@ -84,18 +132,15 @@ class Screen:
             self.upload(name, data)
             if name not in self.files():
                 raise OSError(f"upload of {name} did not arrive")
-        self.get("/set?img=" + urllib.parse.quote(f"/image/{name}", safe=""))
+        self.play(name)
         save(LRU, {"used": (used + [name])[-60:]})
         return fresh
 
     def show_live(self, data):
-        """Show a picture that will soon be replaced. Two requests instead of six, so it's as quick as the screen allows."""
-        if time.monotonic() - self.checked > 60:
-            self.take_over()
-            self.checked = time.monotonic()
+        """Show a picture that will soon be replaced. Mostly two requests instead of five, so it's as quick as it gets."""
         self.live = 1 - self.live
         self.upload(LIVE[self.live], data)
-        self.get("/set?img=" + urllib.parse.quote(f"/image/{LIVE[self.live]}", safe=""))
+        self.play(LIVE[self.live])
 
 
 def is_smalltv(ip, timeout=2):

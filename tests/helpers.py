@@ -66,6 +66,10 @@ class FakeScreen(BaseHTTPRequestHandler):
             return self.reply(json.dumps({"theme": s["theme"]}))
         if url.path == "/album.json":
             return self.reply(json.dumps({"autoplay": s["autoplay"], "i_i": s["i_i"]}))
+        if url.path == "/theme_list.json":
+            return self.reply(json.dumps({k: s[k] for k in ("list", "sw_en", "sw_i")}))
+        if url.path == "/city.json":
+            return self.reply(json.dumps({"cd": s["city"]}))
         if url.path == "/space.json":
             return self.reply(json.dumps({"total": s["total"], "free": s["total"] - sum(s["files"].values())}))
         if url.path == "/filelist":
@@ -77,6 +81,13 @@ class FakeScreen(BaseHTTPRequestHandler):
                 if k in q:
                     s[k] = int(q[k])
             s["img"] = q.get("img", s["img"])
+            s["city"] = q.get("cd1", s["city"])
+            if "theme_list" in q:
+                s["list"], s["sw_en"], s["sw_i"] = q["theme_list"], q["sw_en"], q["theme_interval"]
+            if "theme" in q and s["theme"] != 3:
+                s["clock"] = True
+            elif "theme" in q and s["sw_en"] == "0" and s["clock"]:         # (with switching on, it wouldn't come back)
+                s["clock"], s["entered"] = False, s["entered"] + 1
         self.reply("OK")
 
     def do_POST(self):
@@ -88,12 +99,13 @@ class FakeScreen(BaseHTTPRequestHandler):
 
 
 class WithScreen(Sandbox):
-    """self.s is what the fake screen holds, self.address where it listens."""
+    """self.s is what the fake screen holds, self.address where it listens. s["clock"]: its own clock shows."""
     def setUp(self):
         super().setUp()
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), FakeScreen)
-        self.s = self.server.s = {"theme": 1, "autoplay": 1, "i_i": 5, "img": "", "uploads": 0, "total": 3_000_000,
-                                  "files": {"users-own.jpg": 20_000}}
+        self.s = self.server.s = {"theme": 1, "autoplay": 1, "i_i": 5, "img": "", "uploads": 0, "city": "Seoul",
+                                  "list": "1,0,0,0,0,0,0", "sw_en": "0", "sw_i": "10", "clock": True, "entered": 0,
+                                  "total": 3_000_000, "files": {"users-own.jpg": 20_000}}
         self.address = f"127.0.0.1:{self.server.server_port}"
         threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
         self.addCleanup(self.server.server_close)
