@@ -3,6 +3,7 @@
   python smalltv.py on | off | status        turn it on, give the screen back, see what's going on
   python smalltv.py usage                    ask Claude Code for the current usage limits and print them
   python smalltv.py city Belgrade            your town, for the temperature (city off: none)
+  python smalltv.py mode gta | normal        how it looks
   python smalltv.py set-ip 192.168.1.50      if the screen can't be found by itself
   python smalltv.py preview [folder]         draw every picture into a folder, without the screen
   python smalltv.py hook | daemon            (used by Claude Code and the program itself)
@@ -45,9 +46,17 @@ def main(args):
             return 1
         store.save(store.CONFIG, {**store.load(store.CONFIG), "city": city})
         print(f"{city['name']}: {fetch(city):.1f} C" if city else "Temperature off.")
+    elif cmd == "mode" and len(args) == 2:
+        from buddy.domain.view import MODES
+        if args[1] not in MODES:
+            print("Modes:", ", ".join(MODES))
+            return 1
+        store.save(store.CONFIG, {**store.load(store.CONFIG), "mode": args[1]})
+        print("Mode:", args[1])
     elif cmd == "status":
         print("updater:", "running" if process.running() else "not running", "(turned off)" if store.DISABLED.exists() else "")
         print("screen: ", store.config()["ip"] or "not set, found automatically")
+        print("mode:   ", store.config()["mode"])
         print("town:   ", (store.config()["city"] or {}).get("name", "not set"))
         print("limits: ", store.load(store.LIMITS) or "not read yet")
         print("log:    ", store.LOG)

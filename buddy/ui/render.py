@@ -7,15 +7,30 @@ from functools import partial
 
 from PIL import Image, ImageDraw, ImageFont
 
+from buddy.ui import gta
+from buddy.ui.palette import (
+    AMBER,
+    BG,
+    BLUE,
+    FRAME_MS,
+    FRAMES,
+    GLASS,
+    GLOW,
+    GREEN,
+    GROUND,
+    INK,
+    LINE,
+    PANEL,
+    PINK,
+    RED,
+    SHADE,
+    SHELL,
+    SIZE,
+    SOFT,
+    WHITE,
+)
+
 VERSION = 3                 # raise after changing how anything looks, so stored pictures are redrawn
-SIZE, GROUND, FRAMES, FRAME_MS = 240, 116, 12, 130
-
-BG, PANEL, LINE = (12, 14, 20), (26, 30, 40), (50, 56, 70)
-WHITE, SOFT = (240, 240, 235), (165, 170, 180)
-SHELL, SHADE, GLASS = (30, 185, 165), (15, 120, 110), (8, 22, 28)
-GLOW, INK = (150, 255, 230), (45, 35, 70)
-AMBER, GREEN, RED, BLUE, PINK = (255, 165, 20), (70, 210, 90), (240, 60, 55), (70, 140, 255), (240, 90, 170)
-
 TOOLS = {"edit": ("Writing code", "editing files", BLUE), "run": ("Running", "command in progress", GREEN),
          "read": ("Reading", "looking through code", AMBER), "web": ("Browsing", "looking on the web", BLUE),
          "agent": ("Delegating", "a helper is on it", PINK), "other": ("Working", "using a tool", SHELL)}
@@ -50,7 +65,7 @@ def wave(i, phase=0.0):
 
 def robot(d, x, i, p=3, dy=0, eyes="open", left="down", right="down", step=None, tip=GLOW,
           wear=None):
-    """x = its centre, p = pixel size, wear = "winter", "summer" or None.
+    """x = its centre, p = pixel size, wear = "winter", "summer", "beach" or None.
 
     Everything sits on a grid of p-sized cells, measured up from its feet.
     """
@@ -120,6 +135,17 @@ def robot(d, x, i, p=3, dy=0, eyes="open", left="down", right="down", step=None,
         cell(-6, -5, 12, 1, WHITE)
         for k in (-4, 0, 4):
             cell(k, -4, 1, 1, AMBER)
+    elif wear == "beach":
+        for side, pose in ((-1, left), (1, right)):     # a flowery shirt, open over a gold chain
+            cell(-6 if side < 0 else 3, -9, 3, 5, PINK)
+            cell(-5 if side < 0 else 4, -8, 1, 1, WHITE)
+            cell(-6 if side < 0 else 5, -6, 1, 1, AMBER)
+            if pose == "down":
+                cell(-8 if side < 0 else 6, -8, 2, 2, PINK)
+        cell(-2, -9, 1, 1, AMBER)
+        cell(1, -9, 1, 1, AMBER)
+        cell(-1, -8, 2, 1, AMBER)
+    if wear in ("summer", "beach"):
         for gx in (-8, 1):                          # sunglasses pushed up on its head
             cell(gx, -25, 7, 4, AMBER)
             cell(gx + 1, -24, 5, 2, INK)
@@ -200,7 +226,8 @@ def confetti(d, i):
 # ---------------------------------------------------------------- scenes: (headline, detail, colour, draw)
 
 def scene_of(view):
-    s, bot = view["scene"], partial(robot, wear=view.get("wear"))
+    gta_mode = view.get("mode") == "gta"
+    s, bot = view["scene"], partial(robot, wear=view.get("wear") or ("beach" if gta_mode else None))
     if s == "working":
         tool = view.get("tool", "other")
         head, detail, color = TOOLS[tool]
@@ -273,6 +300,8 @@ def scene_of(view):
                 t = (i / FRAMES + k / 3) % 1
                 shade = tuple(int(b + (c - b) * math.sin(math.pi * t)) for b, c in zip(BG, WHITE, strict=True))
                 d.text((138 + 44 * t + 4 * math.sin(6 * t), 66 - 40 * t), "Z", font=font(13 + int(12 * t)), fill=shade)
+    if gta_mode:
+        return gta.restyle(view, head, detail, color, draw, bot)
     return head, detail, color, draw
 
 
@@ -298,6 +327,8 @@ def base(view, head, detail, color):
     """The parts that don't move: project, text, usage."""
     im = Image.new("RGB", (SIZE, SIZE), BG)
     d = ImageDraw.Draw(im)
+    if view.get("mode") == "gta":
+        gta.backdrop(d, view["scene"])
     n = view.get("sessions", 0)
     right = 232
     if view.get("temp") is not None:

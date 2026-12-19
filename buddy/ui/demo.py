@@ -12,6 +12,12 @@ VIEWS = {**{f"working-{t}": {**P, "scene": "working", "tool": t} for t in TOOLS}
          "winter-sleep": {**P, **COLD, "scene": "sleep", "project": ""},
          "summer": {**P, **WARM, "scene": "working", "tool": "run"}, "summer-done": {**P, **WARM, "scene": "done", "minutes": 6},
          "summer-helper": {**P, **WARM, "scene": "working", "tool": "agent"},
+         **{f"gta-{t}": {**P, "mode": "gta", "scene": "working", "tool": t} for t in TOOLS},
+         **{f"gta-{s}": {**P, "mode": "gta", "scene": s} for s in ("thinking", "compacting", "party", "passed", "error")},
+         "gta-wanted": {**P, "mode": "gta", "scene": "needs_you", "ask": "approval"},
+         "gta-done": {**P, "mode": "gta", "scene": "done", "minutes": 6},
+         "gta-sleep": {**P, "mode": "gta", "scene": "sleep", "project": ""},
+         "gta-winter": {**P, **COLD, "mode": "gta", "scene": "done", "minutes": 6},
          "full": {"scene": "working", "tool": "edit", "project": "a-project-with-a-very-long-name", "temp": -12, "wear": "winter",
                   "sessions": 3, "limits": {"5h": [72, "23:50"], "7d": [100, "Wed 23:00"]}},
          "unknown": {"scene": "thinking", "project": "my-project", "limits": {}}}

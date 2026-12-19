@@ -11,6 +11,7 @@ BUSY = ("working", "thinking", "compacting")
 DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 LIMITS_OLD = 2 * 3600           # older than this and the numbers would mislead
 WEATHER_OLD = 3 * 3600
+MODES = ("normal", "gta")
 
 
 def current_state(session, now):
@@ -80,6 +81,8 @@ def build(now, cfg, sessions, usage, weather):
         view = {"scene": "sleep", "project": ""}
     if active > 1:
         view["sessions"] = min(active, 5)
+    if cfg["mode"] in MODES[1:]:
+        view["mode"] = cfg["mode"]
     view["limits"] = limits(usage, now)
     temp = temperature(weather, now, cfg)
     if temp is not None:

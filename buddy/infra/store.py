@@ -23,6 +23,7 @@ PORT = int(os.environ.get("SMALLTV_PORT", "47923"))     # localhost only: one up
 
 DEFAULTS = {
     "ip": "",
+    "mode": "normal",           # how it looks: "normal" or "gta"
     "city": None,               # for the temperature; set with: python smalltv.py city Belgrade
     "cold_below": 0,            # degrees Celsius: colder than this, the robot wears a hat and a scarf
     "warm_from": 25,            # this warm or more: swimwear

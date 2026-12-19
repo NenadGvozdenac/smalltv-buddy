@@ -10,7 +10,7 @@ from unittest import mock
 
 from helpers import ROOT, TMP, Sandbox, WithScreen, wait_until
 
-from buddy.app import daemon, installer
+from buddy.app import cli, daemon, installer
 from buddy.infra import process, sessions, store, usage, weather
 
 
@@ -30,6 +30,15 @@ class Hook(Sandbox):
     def test_bad_input(self):
         for text in ("", "not json", "[]", "{}"):
             self.hook(text)
+
+
+class Commands(Sandbox):
+    def test_mode(self):
+        store.save(store.CONFIG, {"ip": "x"})
+        with mock.patch("builtins.print"):
+            self.assertEqual(cli.main(["mode", "gta"]), 0)
+            self.assertEqual(cli.main(["mode", "nonsense"]), 1)
+        self.assertEqual(store.load(store.CONFIG), {"ip": "x", "mode": "gta"})
 
 
 class Installer(Sandbox):

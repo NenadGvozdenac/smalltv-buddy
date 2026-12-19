@@ -45,6 +45,20 @@ computer draws the animations and sends them over your local network.
 | <img src="docs/winter.gif" width="200" alt="Hat and scarf at work"><br>Below 0 °C: a hat and a scarf | <img src="docs/winter-sleep.gif" width="200" alt="Asleep in a hat and scarf"><br>Asleep in the cold | <img src="docs/winter-done.gif" width="200" alt="Done, in a hat and scarf"><br>Done, and still warm |
 | <img src="docs/summer.gif" width="200" alt="Swimming trunks at work"><br>25 °C or more: swimwear | <img src="docs/summer-helper.gif" width="200" alt="The helper in swimwear too"><br>The helper dresses up too | <img src="docs/summer-done.gif" width="200" alt="Done, in swimming trunks"><br>Off to the beach |
 
+### GTA mode
+
+```
+python smalltv.py mode gta
+```
+
+A neon beach at sunset, wanted stars, and a job to do. The robot wears a flowery shirt, and still dresses for the
+weather. `python smalltv.py mode normal` brings the usual look back; both switch right away.
+
+| | | |
+|:---:|:---:|:---:|
+| <img src="docs/gta-edit.gif" width="200" alt="Writing code at sunset"><br>Writing code | <img src="docs/gta-wanted.gif" width="200" alt="Wanted, with five stars and a police car"><br>Claude needs you: you're wanted | <img src="docs/gta-done.gif" width="200" alt="Mission passed"><br>Done: mission passed |
+| <img src="docs/gta-party.gif" width="200" alt="Cash raining down"><br>A commit: cash secured | <img src="docs/gta-error.gif" width="200" alt="Wasted, all in grey"><br>A command failed | <img src="docs/gta-sleep.gif" width="200" alt="Asleep on the beach at night"><br>Asleep at the safehouse |
+
 ## Set it up
 
 You need Python 3.10 or newer with [Pillow](https://pypi.org/project/pillow/) (`python -m pip install -r requirements.txt`), Claude Code, and the
@@ -81,6 +95,7 @@ firmware Ultra-V9.0.54.
 | `python smalltv.py off` | Stops it and gives the screen back its own theme |
 | `python smalltv.py on` | Starts it again |
 | `python smalltv.py usage` | Prints the current usage limits |
+| `python smalltv.py mode gta` | GTA mode (`mode normal`: the usual look) |
 | `python smalltv.py city off` | No temperature |
 | `python smalltv.py set-ip 192.168.1.50` | Use this address, if the screen isn't found by itself |
 | `python install.py --uninstall` | Removes the hooks and gives the screen back |
@@ -91,6 +106,7 @@ They live in `%LOCALAPPDATA%\smalltv-buddy\config.json` (elsewhere: `~/.cache/sm
 
 | Key | Default | Meaning |
 |---|---|---|
+| `mode` | `normal` | How it looks: `normal` or `gta` |
 | `cold_below` | `0` | Colder than this (°C): hat and scarf |
 | `warm_from` | `25` | This warm or more (°C): swimwear |
 | `sleep_after_min` | `3` | Minutes after finishing before the robot falls asleep |
@@ -124,7 +140,7 @@ The code is in four small layers. Dependencies only point inwards, and a test ke
 |---|---|---|
 | `buddy/domain` | The rules: what an event means (`events.py`), what to show (`view.py`). No files, no network | nothing else |
 | `buddy/infra` | The outside world: the screen, Claude Code's usage, the weather, files, processes | `domain` |
-| `buddy/ui` | Drawing: the robot, its clothes, every scene and text (`render.py`) | `domain` |
+| `buddy/ui` | Drawing: the robot, its clothes, every scene and text (`render.py`), the GTA mode (`gta.py`) | `domain` |
 | `buddy/app` | What gets run: the hook, the updater, the command line, the installer | everything |
 
 After a visual change, raise `VERSION` in `render.py`, so pictures already stored on the screen are redrawn.
@@ -143,6 +159,9 @@ version tag also publishes a release, once everything passes:
 git tag v1.0.0
 git push origin v1.0.0
 ```
+
+An unofficial fan project, not affiliated with Anthropic, GeekMagic or Rockstar Games. The GTA mode is an homage drawn
+from scratch, with no game art in it.
 
 Inspired by [claude-desk-buddy](https://github.com/MihajloSremac/claude-desk-buddy). The robot and the code here are
 its own.

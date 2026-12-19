@@ -91,6 +91,11 @@ class Views(unittest.TestCase):
         self.assertEqual(show(1003, s)["scene"], "party")
         self.assertEqual(show(1020, s)["scene"], "thinking")
 
+    def test_mode(self):
+        self.assertNotIn("mode", show(1000))            # (so pictures stored before modes existed are still reused)
+        self.assertNotIn("mode", show(1000, mode="typo"))
+        self.assertEqual(show(1000, mode="gta")["mode"], "gta")
+
     def test_interrupted_or_stale_work_is_over(self):
         self.assertEqual(show(1000, {"state": "thinking", "ts": 999, "interrupted": True})["scene"], "sleep")
         self.assertEqual(show(1000 + 2 * 3600, {"state": "working", "ts": 1000})["scene"], "sleep")
