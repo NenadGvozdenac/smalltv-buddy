@@ -1,5 +1,7 @@
 # SmallTV buddy
 
+[![CI](https://github.com/NenadGvozdenac/smalltv-buddy/actions/workflows/ci.yml/badge.svg)](https://github.com/NenadGvozdenac/smalltv-buddy/actions/workflows/ci.yml)
+
 A little pixel robot on your desk that shows what Claude Code is doing, how much of your usage limits is left,
 and how cold it is outside.
 
@@ -45,7 +47,7 @@ computer draws the animations and sends them over your local network.
 
 ## Set it up
 
-You need Python with [Pillow](https://pypi.org/project/pillow/) (`python -m pip install pillow`), Claude Code, and the
+You need Python 3.10 or newer with [Pillow](https://pypi.org/project/pillow/) (`python -m pip install -r requirements.txt`), Claude Code, and the
 screen on the same network as the computer. Built and tested on Windows with Python 3.14, the VS Code extension and
 firmware Ultra-V9.0.54.
 
@@ -116,17 +118,30 @@ When the computer shuts down, the screen keeps the last picture until the update
 
 ## Changing it
 
-| File | What's in it |
-|---|---|
-| `buddy/render.py` | The robot, its clothes, every scene and text. Raise `VERSION` after a visual change |
-| `buddy/view.py` | Decides what to show |
-| `buddy/hooks.py` | What each Claude Code event means |
-| `buddy/usage.py`, `buddy/weather.py` | Limits and temperature |
-| `buddy/device.py`, `buddy/daemon.py` | Talking to the screen, and the updater |
+The code is in four small layers. Dependencies only point inwards, and a test keeps it that way.
+
+| Layer | What's in it | May use |
+|---|---|---|
+| `buddy/domain` | The rules: what an event means (`events.py`), what to show (`view.py`). No files, no network | nothing else |
+| `buddy/infra` | The outside world: the screen, Claude Code's usage, the weather, files, processes | `domain` |
+| `buddy/ui` | Drawing: the robot, its clothes, every scene and text (`render.py`) | `domain` |
+| `buddy/app` | What gets run: the hook, the updater, the command line, the installer | everything |
+
+After a visual change, raise `VERSION` in `render.py`, so pictures already stored on the screen are redrawn.
 
 ```
+python -m pip install -r requirements-dev.txt
 python -m unittest discover -s tests     # touches neither the real screen nor your settings
+python -m ruff check .
 python smalltv.py preview docs           # redraws every picture in this README
+```
+
+GitHub Actions runs the linter and the tests on every push to `main` and every pull request, on Windows and Linux. A
+version tag also publishes a release, once everything passes:
+
+```
+git tag v1.0.0
+git push origin v1.0.0
 ```
 
 Inspired by [claude-desk-buddy](https://github.com/MihajloSremac/claude-desk-buddy). The robot and the code here are
