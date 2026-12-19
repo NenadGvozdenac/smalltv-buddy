@@ -79,11 +79,16 @@ class OnScreen(WithScreen):
                 self.s["clock"] = True                                  # the computer slept, or was off
                 self.assertEqual(at(10_000.0 + n * 500, do), (120, 3 + n))
 
-    def test_the_screens_own_town(self):
-        self.screen.set_city({"name": "Belgrade, Serbia", "code": "RS"})
-        self.assertEqual(self.s["city"], "Belgrade,RS")
-        self.screen.set_city({"name": "New York"})      # saved before we kept the country's code
-        self.assertEqual(self.s["city"], "New York")
+    def test_the_screens_clock_shows_our_time(self):
+        self.screen.show_live(b"x")
+        self.assertEqual(self.s["tz"], time.localtime().tm_gmtoff // 60)
+        self.screen.clock()
+        self.screen.show_live(b"x")                     # it was already on its way
+        self.screen.stay()
+        self.assertEqual((self.s["theme"], self.s["list"], self.s["clock"]), (4, "0,0,0,1,0,0,0", True))
+        self.screen.leaving = False
+        self.screen.stay()
+        self.assertEqual((self.s["theme"], self.s["clock"]), (3, False))
 
     def test_never_deletes_what_isnt_ours(self):
         with self.assertRaises(ValueError):
@@ -198,9 +203,9 @@ class Usage(Sandbox):
 class Weather(Sandbox):
     def test_find_city_and_fetch(self):
         with mock.patch.object(weather, "_get", return_value={"results": [
-                {"name": "Belgrade", "country": "Serbia", "country_code": "RS", "latitude": 44.80401, "longitude": 20.46513}]}):
+                {"name": "Belgrade", "country": "Serbia", "latitude": 44.80401, "longitude": 20.46513}]}):
             city = weather.find_city("Belgrade")
-        self.assertEqual(city, {"name": "Belgrade, Serbia", "code": "RS", "lat": 44.8, "lon": 20.47})
+        self.assertEqual(city, {"name": "Belgrade, Serbia", "lat": 44.8, "lon": 20.47})
         with mock.patch.object(weather, "_get", return_value={"current": {"temperature_2m": -3.4}}) as get:
             self.assertEqual(weather.fetch(city), -3.4)
         self.assertEqual((get.call_args.kwargs["latitude"], get.call_args.kwargs["longitude"]), (44.8, 20.47))

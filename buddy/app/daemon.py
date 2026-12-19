@@ -8,7 +8,7 @@ import threading
 import time
 import traceback
 
-from buddy.domain.view import BUSY, build, quiet_for, steady
+from buddy.domain.view import BUSY, QUIET, build, quiet_for, steady
 from buddy.infra import computer, hardware_monitor, leaving, sessions, usage, weather
 from buddy.infra.screen import Screen, discover
 from buddy.infra.store import CONFIG, DISABLED, LIMITS, PORT, WEATHER, config, load, log, save
@@ -67,8 +67,8 @@ def daemon():
     threading.Thread(target=weather.keep_fresh, args=(stopped,), daemon=True).start()
     threading.Thread(target=hardware_monitor.keep_fresh, args=(stopped, lambda: not now_showing["buddy"]), daemon=True).start()
     screen, shown, since, fails = Screen(config()["ip"]), "nothing yet", 0.0, 0
-    looked, pc, town = 0.0, None, None
-    gone = threading.Event()
+    looked, pc = 0.0, None
+    gone, settled = threading.Event(), threading.Event()
 
     def leave():
         """At once, whatever the loop below is doing; it does the same when it gets there, in case it was sending a picture."""
@@ -77,6 +77,7 @@ def daemon():
             screen.clock()
         except OSError:
             pass                                    # the screen's own countdown is still there
+        settled.wait(3)                             # (Windows allows five seconds, then ends us)
     threading.Thread(target=leaving.watch, args=(leave,), daemon=True).start()
     log("updater started, screen at", screen.ip or "(searching)")
     while not stop_requested(lock):
@@ -95,18 +96,18 @@ def daemon():
                     log("screen found at", found)
             if gone.is_set():
                 screen.clock()
+                settled.set()
                 shown = "its own clock"
                 log("the computer is shutting down or going to sleep: the screen shows its own clock")
                 stop = pause(lock, LEAVING)         # usually that's the end; otherwise it woke up, or stayed after all
                 gone.clear()
+                settled.clear()
+                screen.leaving = False
                 if stop:
                     break
                 continue
             now, cfg = time.time(), config()
             screen.away = max(MIN_AWAY, int(cfg["away_sec"]))
-            if cfg["city"] and cfg["city"] != town:
-                screen.set_city(cfg["city"])
-                town = cfg["city"]
             if now - looked >= LOOK_EVERY:
                 looked = now
                 now_showing["buddy"] = not cfg["pc_stats"] or computer.editor_open(cfg["editors"])
@@ -124,9 +125,9 @@ def daemon():
                 if view is None:
                     screen.give_back()
                     log("quiet: back to the screen's own clock")
-                elif view["scene"] == "pc":
+                elif view["scene"] in QUIET:
                     screen.show_live(render(view))
-                    if not (isinstance(shown, dict) and shown["scene"] == "pc"):
+                    if not (isinstance(shown, dict) and shown["scene"] == view["scene"]):
                         log(json.dumps(view, ensure_ascii=False), f"in {time.time() - t0:.1f}s, then kept up to date")
                 else:
                     fresh = screen.show(picture_name(view), lambda view=view: render(view))

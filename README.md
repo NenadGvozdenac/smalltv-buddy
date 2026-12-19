@@ -3,7 +3,7 @@
 [![CI](https://github.com/NenadGvozdenac/smalltv-buddy/actions/workflows/ci.yml/badge.svg)](https://github.com/NenadGvozdenac/smalltv-buddy/actions/workflows/ci.yml)
 
 A little pixel robot on your desk that shows what Claude Code is doing, how much of your usage limits is left,
-and how cold it is outside.
+and how warm your computer runs.
 
 <p>
   <img src="docs/working-edit.gif" width="200" alt="The robot writing code, with usage bars below">
@@ -17,7 +17,8 @@ computer draws the animations and sends them over your local network.
 
 ## What's on the screen
 
-- **Top:** the project, and the temperature in your town. With several busy sessions, a dot for each.
+- **Top:** the project, and the temperature in your town if you set one. With several busy sessions, a dot for each. The
+  time takes the corner when the robot sleeps.
 - **Middle:** the robot and what Claude is doing right now.
 - **Bottom:** the 5-hour and 7-day usage limits, with the percentage used and when each one resets. The bar is green,
   amber from 60% and red from 85%.
@@ -53,7 +54,7 @@ The robot only comes out while VS Code is open. The rest of the time the screen 
 |:---:|:---:|:---:|
 | <img src="docs/pc.gif" width="200" alt="CPU and GPU temperatures with both fans"><br>Temperatures and fans | <img src="docs/pc-memory.gif" width="200" alt="The same temperatures with memory and network"><br>Ten seconds later: memory and network | <img src="docs/pc-hot.gif" width="200" alt="The same, running hot"><br>Amber from 70 °C, red from 85 °C |
 
-The temperatures always stay on top. Below them, the fans and memory + network take turns every 10 seconds.
+The temperatures always stay on top, with the time in the corner. Below them, the fans and memory + network take turns every 10 seconds.
 
 | What | Where it comes from |
 |---|---|
@@ -97,7 +98,7 @@ firmware Ultra-V9.0.54.
 
    With `--dry-run` it only shows the result. Without it, it adds hooks to `~/.claude/settings.json`, after making a backup
    next to it.
-3. **Set your town** for the temperature:
+3. **Set your town** (optional), for the temperature outside and the robot's clothes:
 
    ```
    python smalltv.py city Belgrade
@@ -122,7 +123,7 @@ firmware Ultra-V9.0.54.
 | `python smalltv.py mode gta` | GTA mode (`mode normal`: the usual look) |
 | `python smalltv.py sensors` | Prints what this computer's sensors say |
 | `python smalltv.py autostart off` | Doesn't start with Windows |
-| `python smalltv.py city off` | No temperature |
+| `python smalltv.py city off` | No temperature outside, no clothes for the weather |
 | `python smalltv.py set-ip 192.168.1.50` | Use this address, if the screen isn't found by itself |
 | `python install.py --uninstall` | Removes the hooks and the autostart, and gives the screen back |
 
@@ -166,15 +167,15 @@ Open-Meteo  -- temperature ----> degrees in your town --------+
 
 ### When the computer is off
 
-The screen shows its own clock, with the time and the weather in your town. It returns to the robot when the computer does.
+The screen shows its own clock, with nothing but the time. It returns to the robot when the computer does.
 
 - **Shutting down, restarting or going to sleep** (Windows): right away.
 - **A power cut or a crash:** about two minutes after the last sign of life. The screen does this by itself, but only from the
   computer's temperatures or the sleeping robot. If the robot was in the middle of something, it stays.
 
 The second one uses the stock firmware's own theme switching: the updater moves its deadline every 40 seconds, and the
-firmware ignores it while a picture of more than two frames plays. `city` also sets
-the town on the screen, which comes set to Seoul. `off` puts back every other setting it changed, but leaves the town.
+firmware ignores it while a picture of more than two frames plays. The screen gets its time zone from the computer. `off`
+puts back every other setting it changed.
 
 ## Changing it
 

@@ -80,7 +80,7 @@ class Updater(WithScreen):
         self.assertIn(self.s["img"].removeprefix("/image/"), self.s["files"])
 
     def test_from_event_to_screen_and_back(self):
-        store.save(store.CONFIG, {"ip": self.address, "away_sec": 3, "city": {"name": "Belgrade, Serbia", "code": "RS"}})
+        store.save(store.CONFIG, {"ip": self.address, "away_sec": 3})
         editor = {"open": True}
         with (mock.patch.object(usage, "keep_fresh"), mock.patch.object(weather, "keep_fresh"),
               mock.patch.object(hardware_monitor, "keep_fresh"), mock.patch.object(daemon, "LOOK_EVERY", 0.1),
@@ -91,7 +91,7 @@ class Updater(WithScreen):
             t.start()
             self.addCleanup(process.stop)
             self.shows("sleep")
-            self.assertEqual((self.s["theme"], self.s["city"]), (3, "Belgrade,RS"))
+            self.assertEqual(self.s["theme"], 3)
             wait_until(lambda: self.s["i_i"] >= 5 and self.s["entered"] == 1, "signs of life while nothing changes")
             sessions.update("s", lambda rec: {"state": "needs_you", "ask": "plan", "ts": 9e9, "project": "P"})
             self.shows("needs_you")
@@ -101,7 +101,7 @@ class Updater(WithScreen):
             wait_until(lambda: store.LOG.read_text(encoding="utf-8").count('"needs_you"') == 2, "the robot to return")
             if os.name == "nt":
                 wait_until(leaving.pretend, "the updater to listen for a shutdown")
-                self.assertEqual((self.s["theme"], self.s["clock"]), (1, True))     # at once
+                self.assertEqual((self.s["theme"], self.s["clock"]), (4, True))     # at once
                 wait_until(lambda: self.s["theme"] == 3 and not self.s["clock"], "the robot, as it stayed on after all")
             self.assertTrue(process.stop())
             t.join(10)

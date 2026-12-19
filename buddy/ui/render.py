@@ -30,7 +30,7 @@ from buddy.ui.palette import (
     WHITE,
 )
 
-VERSION = 4                 # raise after changing how anything looks, so stored pictures are redrawn
+VERSION = 5                 # raise after changing how anything looks, so stored pictures are redrawn
 ASLEEP_MS = 600
 TOOLS = {"edit": ("Writing code", "editing files", BLUE), "run": ("Running", "command in progress", GREEN),
          "read": ("Reading", "looking through code", AMBER), "web": ("Browsing", "looking on the web", BLUE),
@@ -332,10 +332,11 @@ def base(view, head, detail, color):
         gta.backdrop(d, view["scene"])
     n = view.get("sessions", 0)
     right = 232
-    if view.get("temp") is not None:
-        temp, f = f"{view['temp']}°C", font(16)
-        d.text((right, 14), temp, font=f, fill=WHITE, anchor="rm")
-        right -= int(d.textlength(temp, font=f)) + 8
+    corner = view.get("time") or (f"{view['temp']}°C" if view.get("temp") is not None else None)
+    if corner:
+        f = font(16)
+        d.text((right, 14), corner, font=f, fill=WHITE, anchor="rm")
+        right -= int(d.textlength(corner, font=f)) + 8
     text, f = fit(d, view.get("project") or "Claude Code", 16, right - 16 - n * 12, bold=False)
     d.text((10, 14), text, font=f, fill=SOFT, anchor="lm")
     for k in range(n):

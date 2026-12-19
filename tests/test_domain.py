@@ -71,9 +71,13 @@ class Events(unittest.TestCase):
                 self.assertEqual(events.reaction(ev, failed), want)
 
 
+def clock(now):
+    return time.strftime("%H:%M", time.localtime(now))
+
+
 class Views(unittest.TestCase):
     def test_nothing_running_sleeps(self):
-        self.assertEqual(show(1000), {"scene": "sleep", "project": "", "limits": {}})
+        self.assertEqual(show(1000), {"scene": "sleep", "project": "", "time": clock(1000), "limits": {}})
 
     def test_waiting_session_wins(self):
         v = show(1000, {"state": "needs_you", "ask": "plan", "ts": 900, "project": "A"},
@@ -113,8 +117,9 @@ class ThisComputer(unittest.TestCase):
     def test_replaces_the_robot_whatever_claude_does(self):
         pc = {"cpu": 59, "gpu": 60}
         v = view.build(1000, CFG, [{"state": "needs_you", "ts": 999}], {}, {}, pc)
-        self.assertEqual(v, {"scene": "pc", "page": "fans", **pc})
-        self.assertEqual(view.build(1000, CFG, [], {}, {}, {}), {"scene": "pc", "page": "fans"})    # closed, but no sensors
+        self.assertEqual(v, {"scene": "pc", "page": "fans", "time": clock(1000), **pc})
+        nothing = view.build(1000, CFG, [], {}, {}, {})             # closed, but no sensors
+        self.assertEqual(nothing, {"scene": "pc", "page": "fans", "time": clock(1000)})
 
     def test_pages_take_turns_every_ten_seconds(self):
         got = [view.build(t, CFG, [], {}, {}, {})["page"] for t in (1000, 1009.9, 1010, 1019.9, 1020)]
@@ -137,7 +142,8 @@ class ThisComputer(unittest.TestCase):
 
 class Weather(unittest.TestCase):
     def wears(self, temp, city=CITY, age=10, **cfg):
-        v = show(1000 + age, weather={"ts": 1000, "city": CITY, "temp": temp}, city=city, **cfg)
+        now = 1000 + age
+        v = show(now, {"state": "thinking", "ts": now}, weather={"ts": 1000, "city": CITY, "temp": temp}, city=city, **cfg)
         return v.get("temp"), v.get("wear")
 
     def test_dressed_for_the_weather(self):
@@ -146,6 +152,10 @@ class Weather(unittest.TestCase):
         self.assertEqual(self.wears(24.9), (25, None))
         self.assertEqual(self.wears(25.0), (25, "summer"))
         self.assertEqual(self.wears(21, warm_from=20), (21, "summer"))
+
+    def test_asleep_the_time_takes_its_corner(self):
+        v = show(1010, weather={"ts": 1000, "city": CITY, "temp": -5}, city=CITY)
+        self.assertEqual((v["time"], v.get("temp"), v["wear"]), (clock(1010), None, "winter"))
 
     def test_no_town_another_town_or_old_reading(self):
         self.assertEqual(self.wears(-5, city=None), (None, None))

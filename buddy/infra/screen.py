@@ -12,7 +12,8 @@ from concurrent.futures import ThreadPoolExecutor
 from buddy.infra.store import LRU, ORIGINAL, load, save
 
 ALBUM = 3                           # the theme that shows uploaded pictures
-CLOCK = "1,0,0,0,0,0,0"             # its themes that may take over when the computer is gone: the first, time and weather
+CLOCK = 4                           # its theme with nothing but the time, for when the computer is gone
+CLOCK_ONLY = "0,0,0,1,0,0,0"        # the same, as the list of themes that may take over
 OURS = re.compile(r"bd_[0-9a-f]{12}\.gif")
 RESTART = 3600                      # seconds; how far the screen's deadline may move before we start over
 KEEP_FREE = 300_000                 # bytes of the screen's storage we never use
@@ -23,7 +24,8 @@ LIVE = ("bd_00000000000a.gif", "bd_00000000000b.gif")     # two that overwrite e
 class Screen:
     def __init__(self, ip, away=120):
         self.ip, self.away = ip, away           # away: seconds without us until the screen shows its own clock
-        self.live, self.name, self.alive, self.entered = 0, None, 0.0, 0.0
+        self.live, self.name, self.alive, self.entered, self.east = 0, None, 0.0, 0.0, None
+        self.leaving = False                    # True: the clock stays, even if a picture was just on its way
 
     def get(self, path, timeout=6):
         with urllib.request.urlopen(f"http://{self.ip}{path}", timeout=timeout) as r:
@@ -57,7 +59,7 @@ class Screen:
             save(ORIGINAL, {"theme": self.json("/app.json").get("theme"), "autoplay": album.get("autoplay", 0),
                             "i_i": album.get("i_i", 30), **self.json("/theme_list.json")})
 
-    def switching(self, on, themes=CLOCK, secs=10):
+    def switching(self, on, themes=CLOCK_ONLY, secs=10):
         self.get(f"/set?theme_list={themes}&sw_en={on}&theme_interval={secs}")
 
     # The screen shows its own clock once the computer is gone, without needing us to notice. Measured on firmware
@@ -77,12 +79,16 @@ class Screen:
     def play(self, name):
         """Show a stored picture."""
         self.name = name
+        if self.leaving:
+            return
         if self.holding():
             self.pick()
         self.stay()
 
     def stay(self):
         """A sign of life, when it's time for one."""
+        if self.leaving:
+            return
         now = time.time()
         if self.holding():
             if now - self.alive >= self.away / 3:
@@ -92,29 +98,27 @@ class Screen:
             self.remember()
             self.switching(0)                           # (with it on, the picture theme wouldn't come back)
             self.get(f"/set?i_i={self.away}&autoplay=0")
-            self.get("/set?theme=1")
+            east = time.localtime(now).tm_gmtoff // 60      # minutes; it can't know the time zone by itself
+            if east != self.east:
+                self.get(f"/set?tz_auto=0&tz_offset={east}")
+                self.east = east
+            self.get(f"/set?theme={CLOCK}")
             self.get(f"/set?theme={ALBUM}")
             self.pick()
             self.switching(1)
             self.entered = self.alive = now
 
     def clock(self):
-        """The computer is about to go: show the screen's own clock now. The next picture brings us back."""
-        self.alive = 0.0
-        self.get("/set?theme=1", timeout=3)
-
-    def set_city(self, city):
-        """The town for the screen's own clock and weather; its time zone follows."""
-        wanted = ",".join(filter(None, (city["name"].split(",")[0], city.get("code"))))
-        if self.json("/city.json").get("cd") != wanted:
-            self.get("/set?" + urllib.parse.urlencode({"cd1": wanted, "cd2": 1000}))
+        """The computer is about to go: show the screen's own clock now, until `leaving` is False again."""
+        self.leaving, self.alive = True, 0.0
+        self.get(f"/set?theme={CLOCK}", timeout=3)
 
     def give_back(self):
         self.name, self.alive = None, 0.0
         o = load(ORIGINAL)
         if not o:
             return
-        self.switching(o.get("sw_en", 0), o.get("list", CLOCK), o.get("sw_i", 10))
+        self.switching(o.get("sw_en", 0), o.get("list", CLOCK_ONLY), o.get("sw_i", 10))
         self.get(f"/set?i_i={o['i_i']}&autoplay={o['autoplay']}")
         self.get(f"/set?theme={o['theme']}")
         ORIGINAL.unlink(missing_ok=True)

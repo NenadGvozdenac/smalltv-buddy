@@ -63,8 +63,8 @@ def still(view, font, accent):
     im = Image.new("RGB", (SIZE, SIZE), BG)
     d = ImageDraw.Draw(im)
     d.text((10, 14), "This PC", font=font(16, bold=False), fill=SOFT, anchor="lm")
-    if view.get("temp") is not None:
-        d.text((232, 14), f"outside {view['temp']}°C", font=font(14, bold=False), fill=SOFT, anchor="rm")
+    if view.get("time"):
+        d.text((232, 14), view["time"], font=font(18), fill=WHITE, anchor="rm")
     for x, key, label in ((LEFT, "cpu", "CPU"), (RIGHT, "gpu", "GPU")):
         tile(d, (x, 30, x + 111, 143), label, accent, font)
         t = view.get(key)

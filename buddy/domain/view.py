@@ -12,6 +12,7 @@ DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 LIMITS_OLD = 2 * 3600           # older than this and the numbers would mislead
 WEATHER_OLD = 3 * 3600
 MODES = ("normal", "gta")
+QUIET = ("pc", "sleep")                         # these also show the time, so they change every minute
 PAGES, PAGE_SECS = ("fans", "memory"), 10      # what takes turns below the computer's temperatures
 
 
@@ -80,13 +81,11 @@ def steady(new, old):
 def build(now, cfg, sessions, usage, weather, pc=None):
     """The view, or None when the screen should go back to its own clock. pc: the steady sensors, while the editor is
     closed; then they're all it shows."""
-    temp = temperature(weather, now, cfg)
+    temp, clock = temperature(weather, now, cfg), time.strftime("%H:%M", time.localtime(now))
     if pc is not None:
-        view = {"scene": "pc", "page": PAGES[int(now // PAGE_SECS) % 2], **pc}
+        view = {"scene": "pc", "page": PAGES[int(now // PAGE_SECS) % 2], "time": clock, **pc}
         if cfg["mode"] in MODES[1:]:
             view["mode"] = cfg["mode"]
-        if temp is not None:
-            view["temp"] = round(temp)
         return view
     live = [(current_state(s, now), s) for s in sessions]
     state, rec = max(live, key=lambda sr: (sr[0] == "needs_you", sr[0] in BUSY, sr[1]["ts"]), default=("idle", {}))
@@ -105,14 +104,15 @@ def build(now, cfg, sessions, usage, weather, pc=None):
     elif state in ("done", "idle"):
         if cfg["clock_after_min"] and quiet_for(sessions, now) > cfg["clock_after_min"] * 60:
             return None
-        view = {"scene": "sleep", "project": ""}
+        view = {"scene": "sleep", "project": "", "time": clock}
     if active > 1:
         view["sessions"] = min(active, 5)
     if cfg["mode"] in MODES[1:]:
         view["mode"] = cfg["mode"]
     view["limits"] = limits(usage, now)
     if temp is not None:
-        view["temp"] = round(temp)
+        if "time" not in view:                          # (it takes the same corner)
+            view["temp"] = round(temp)
         if outfit(temp, cfg):
             view["wear"] = outfit(temp, cfg)
     return view
