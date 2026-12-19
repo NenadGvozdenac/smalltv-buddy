@@ -1,0 +1,133 @@
+# SmallTV buddy
+
+A little pixel robot on your desk that shows what Claude Code is doing, how much of your usage limits is left,
+and how cold it is outside.
+
+<p>
+  <img src="docs/working-edit.gif" width="200" alt="The robot writing code, with usage bars below">
+  <img src="docs/needs-approval.gif" width="200" alt="The robot waving in an orange frame: I need you">
+  <img src="docs/winter-done.gif" width="200" alt="The robot in a hat and scarf at -4 degrees, done">
+  <img src="docs/summer-done.gif" width="200" alt="The robot in swimming trunks at 31 degrees, done">
+</p>
+
+It runs on a **GeekMagic SmallTV-Ultra** with its stock firmware: nothing to flash, no cable except power. Your
+computer draws the animations and sends them over your local network.
+
+## What's on the screen
+
+- **Top:** the project, and the temperature in your town. With several busy sessions, a dot for each.
+- **Middle:** the robot and what Claude is doing right now.
+- **Bottom:** the 5-hour and 7-day usage limits, with the percentage used and when each one resets. The bar is green,
+  amber from 60% and red from 85%.
+
+### At work
+
+| | | |
+|:---:|:---:|:---:|
+| <img src="docs/working-edit.gif" width="200" alt="Writing code"><br>Editing files | <img src="docs/working-run.gif" width="200" alt="Running"><br>Running a command | <img src="docs/working-read.gif" width="200" alt="Reading"><br>Reading code |
+| <img src="docs/working-web.gif" width="200" alt="Browsing"><br>On the web | <img src="docs/working-agent.gif" width="200" alt="Delegating"><br>A sub-agent helps | <img src="docs/working-other.gif" width="200" alt="Working"><br>Any other tool |
+| <img src="docs/thinking.gif" width="200" alt="Thinking"><br>Thinking | <img src="docs/compacting.gif" width="200" alt="Tidying memory"><br>Compacting the chat | <img src="docs/sleep.gif" width="200" alt="Sleeping"><br>Asleep after 3 quiet minutes |
+
+### When it wants your attention
+
+| | | |
+|:---:|:---:|:---:|
+| <img src="docs/needs-approval.gif" width="200" alt="Waiting for approval"><br>Waiting for approval | <img src="docs/needs-question.gif" width="200" alt="Has a question"><br>Has a question | <img src="docs/needs-plan.gif" width="200" alt="Plan ready"><br>A plan to review |
+| <img src="docs/done.gif" width="200" alt="Done"><br>Done, and how long it took | <img src="docs/party.gif" width="200" alt="Committed"><br>A commit, push or pull request | <img src="docs/passed.gif" width="200" alt="Tests passed"><br>Tests passed |
+| <img src="docs/error.gif" width="200" alt="An error"><br>A command failed | | |
+
+### Dressed for the weather
+
+| | | |
+|:---:|:---:|:---:|
+| <img src="docs/winter.gif" width="200" alt="Hat and scarf at work"><br>Below 0 °C: a hat and a scarf | <img src="docs/winter-sleep.gif" width="200" alt="Asleep in a hat and scarf"><br>Asleep in the cold | <img src="docs/winter-done.gif" width="200" alt="Done, in a hat and scarf"><br>Done, and still warm |
+| <img src="docs/summer.gif" width="200" alt="Swimming trunks at work"><br>25 °C or more: swimwear | <img src="docs/summer-helper.gif" width="200" alt="The helper in swimwear too"><br>The helper dresses up too | <img src="docs/summer-done.gif" width="200" alt="Done, in swimming trunks"><br>Off to the beach |
+
+## Set it up
+
+You need Python with [Pillow](https://pypi.org/project/pillow/) (`python -m pip install pillow`), Claude Code, and the
+screen on the same network as the computer. Built and tested on Windows with Python 3.14, the VS Code extension and
+firmware Ultra-V9.0.54.
+
+1. **Put the screen on your Wi-Fi.** A new one opens a hotspot called `GIFTV`. Join it, open
+   `http://192.168.4.1/network.html`, choose your 2.4 GHz network and enter its password. The screen then shows its new
+   address.
+2. **Get the code and connect Claude Code:**
+
+   ```
+   git clone https://github.com/NenadGvozdenac/smalltv-buddy
+   cd smalltv-buddy
+   python install.py --dry-run
+   python install.py
+   ```
+
+   With `--dry-run` it only shows the result. Without it, it adds hooks to `~/.claude/settings.json`, after making a backup
+   next to it.
+3. **Set your town** for the temperature:
+
+   ```
+   python smalltv.py city Belgrade
+   ```
+
+4. **Start a new Claude Code session.** The updater starts by itself and finds the screen on your network.
+
+## Everyday use
+
+| Command | What it does |
+|---|---|
+| `python smalltv.py status` | Is it running, which screen, which town, where the log is |
+| `python smalltv.py off` | Stops it and gives the screen back its own theme |
+| `python smalltv.py on` | Starts it again |
+| `python smalltv.py usage` | Prints the current usage limits |
+| `python smalltv.py city off` | No temperature |
+| `python smalltv.py set-ip 192.168.1.50` | Use this address, if the screen isn't found by itself |
+| `python install.py --uninstall` | Removes the hooks and gives the screen back |
+
+## Settings
+
+They live in `%LOCALAPPDATA%\smalltv-buddy\config.json` (elsewhere: `~/.cache/smalltv-buddy/`). Changes apply right away.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `cold_below` | `0` | Colder than this (°C): hat and scarf |
+| `warm_from` | `25` | This warm or more (°C): swimwear |
+| `sleep_after_min` | `3` | Minutes after finishing before the robot falls asleep |
+| `clock_after_min` | `0` | Quiet minutes before the screen returns to its own clock; `0` means never |
+
+## How it works
+
+```
+Claude Code -- hooks ----------> one small file per session --+
+Claude Code -- get_usage ------> usage limits ----------------+--> updater --> GIF --> SmallTV
+Open-Meteo  -- temperature ----> degrees in your town --------+
+```
+
+- **Hooks** note what each session is doing. They print nothing and take about 0.1 s each.
+- **The updater** is one background process. It keeps finished animations on the screen itself, so going back to one it
+  has shown before takes about a second and doesn't upload anything. It keeps at most 24 of its own pictures there and
+  never deletes yours.
+- **Usage** comes from Claude Code's own `get_usage` request, asked every 3 minutes while you work and every 15 when
+  it's quiet. No prompt is sent, so it costs no tokens. The request isn't a documented API: if an update changes it, the
+  bars show `--`.
+- **Temperature** comes from [Open-Meteo](https://open-meteo.com) every 30 minutes, without an account. Only the town's
+  name and coordinates are sent.
+
+When the computer shuts down, the screen keeps the last picture until the updater runs again.
+
+## Changing it
+
+| File | What's in it |
+|---|---|
+| `buddy/render.py` | The robot, its clothes, every scene and text. Raise `VERSION` after a visual change |
+| `buddy/view.py` | Decides what to show |
+| `buddy/hooks.py` | What each Claude Code event means |
+| `buddy/usage.py`, `buddy/weather.py` | Limits and temperature |
+| `buddy/device.py`, `buddy/daemon.py` | Talking to the screen, and the updater |
+
+```
+python -m unittest discover -s tests     # touches neither the real screen nor your settings
+python smalltv.py preview docs           # redraws every picture in this README
+```
+
+Inspired by [claude-desk-buddy](https://github.com/MihajloSremac/claude-desk-buddy). The robot and the code here are
+its own.
