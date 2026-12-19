@@ -109,6 +109,27 @@ class Views(unittest.TestCase):
         self.assertEqual(view.limits(usage, now + 3 * 3600), {})        # too old to trust
 
 
+class ThisComputer(unittest.TestCase):
+    def test_replaces_the_robot_whatever_claude_does(self):
+        pc = {"cpu": 59, "gpu": 60}
+        v = view.build(1000, CFG, [{"state": "needs_you", "ts": 999}], {}, {}, pc)
+        self.assertEqual(v, {"scene": "pc", **pc})
+        self.assertEqual(view.build(1000, CFG, [], {}, {}, {}), {"scene": "pc"})        # closed, but no sensors
+
+    def test_small_changes_are_ignored(self):
+        first = view.steady({"cpu": 59.4, "gpu": 60.0, "fan": 1742.0, "ram": [26.6, 31.1]}, {})
+        self.assertEqual(first, {"cpu": 59, "gpu": 60, "fan": 1740, "ram": [27, 31]})
+        self.assertEqual(view.steady({"cpu": 60.9, "gpu": 58.1, "fan": 1800.0, "ram": [27.9, 31.1]}, first), first)
+        self.assertEqual(view.steady({"cpu": 61.0, "gpu": 70.0, "fan": 1900.0, "ram": [12.2, 31.1]}, first),
+                         {"cpu": 61, "gpu": 70, "fan": 1900, "ram": [12, 31]})
+
+    def test_a_fan_that_stops_shows_zero(self):
+        self.assertEqual(view.steady({"fan": 0.0}, {"fan": 60}), {"fan": 0})
+
+    def test_a_lost_sensor_is_not_kept(self):
+        self.assertEqual(view.steady({"gpu": 60.0}, {"cpu": 59, "gpu": 60}), {"gpu": 60})
+
+
 class Weather(unittest.TestCase):
     def wears(self, temp, city=CITY, age=10, **cfg):
         v = show(1000 + age, weather={"ts": 1000, "city": CITY, "temp": temp}, city=city, **cfg)

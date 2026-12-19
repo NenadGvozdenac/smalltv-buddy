@@ -59,8 +59,31 @@ def outfit(temp, cfg):
     return "winter" if temp < cfg["cold_below"] else "summer" if temp >= cfg["warm_from"] else None
 
 
-def build(now, cfg, sessions, usage, weather):
-    """The view, or None when the screen should go back to its own clock."""
+def steady(new, old):
+    """The sensors as whole numbers that only move on a real change, or the screen would be redrawn all the time."""
+    out = {}
+    for key, step, digits in (("cpu", 2, 0), ("gpu", 2, 0), ("fan", 100, -1)):
+        if key in new:
+            kept = key in old and abs(new[key] - old[key]) < step and bool(new[key]) == bool(old[key])
+            out[key] = old[key] if kept else int(round(new[key], digits))
+    if "ram" in new:
+        used, total = new["ram"]
+        before = old.get("ram", [None])[0]
+        out["ram"] = [before if before is not None and abs(used - before) < 1 else round(used), round(total)]
+    return out
+
+
+def build(now, cfg, sessions, usage, weather, pc=None):
+    """The view, or None when the screen should go back to its own clock. pc: the steady sensors, while the editor is
+    closed; then they're all it shows."""
+    temp = temperature(weather, now, cfg)
+    if pc is not None:
+        view = {"scene": "pc", **pc}
+        if cfg["mode"] in MODES[1:]:
+            view["mode"] = cfg["mode"]
+        if temp is not None:
+            view["temp"] = round(temp)
+        return view
     live = [(current_state(s, now), s) for s in sessions]
     state, rec = max(live, key=lambda sr: (sr[0] == "needs_you", sr[0] in BUSY, sr[1]["ts"]), default=("idle", {}))
     active = sum(s in BUSY or s == "needs_you" for s, _ in live)
@@ -84,7 +107,6 @@ def build(now, cfg, sessions, usage, weather):
     if cfg["mode"] in MODES[1:]:
         view["mode"] = cfg["mode"]
     view["limits"] = limits(usage, now)
-    temp = temperature(weather, now, cfg)
     if temp is not None:
         view["temp"] = round(temp)
         if outfit(temp, cfg):

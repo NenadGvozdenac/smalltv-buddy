@@ -84,12 +84,13 @@ def fetch(timeout=40, command=None):
         p.stdout.close()
 
 
-def keep_fresh(stopped, quiet_for):
-    """Background loop: refreshes limits.json, often while Claude works, rarely while it's quiet."""
+def keep_fresh(stopped, quiet_for, wanted):
+    """Background loop: refreshes limits.json, often while Claude works, rarely while it's quiet, not at all while
+    the screen shows something else."""
     last, problem = 0.0, ""
     while not stopped.wait(2):
         now = time.time()
-        if now - last < (ACTIVE_EVERY if quiet_for(now) < 600 else QUIET_EVERY):
+        if not wanted() or now - last < (ACTIVE_EVERY if quiet_for(now) < 600 else QUIET_EVERY):
             continue
         last = now
         try:

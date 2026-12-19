@@ -2,8 +2,10 @@
 
   python smalltv.py on | off | status        turn it on, give the screen back, see what's going on
   python smalltv.py usage                    ask Claude Code for the current usage limits and print them
+  python smalltv.py sensors                  what this computer's sensors say right now
   python smalltv.py city Belgrade            your town, for the temperature (city off: none)
   python smalltv.py mode gta | normal        how it looks
+  python smalltv.py autostart on | off       start with Windows
   python smalltv.py set-ip 192.168.1.50      if the screen can't be found by itself
   python smalltv.py preview [folder]         draw every picture into a folder, without the screen
   python smalltv.py hook | daemon            (used by Claude Code and the program itself)
@@ -53,6 +55,17 @@ def main(args):
             return 1
         store.save(store.CONFIG, {**store.load(store.CONFIG), "mode": args[1]})
         print("Mode:", args[1])
+    elif cmd == "autostart" and args[1:] in (["on"], ["off"]):
+        from buddy.infra import autostart
+        if not autostart.supported():
+            print("Only on Windows.")
+            return 1
+        autostart.turn(args[1] == "on")
+        print("Starts with Windows." if args[1] == "on" else "Doesn't start with Windows.")
+    elif cmd == "sensors":
+        from buddy.infra import computer
+        print("editor open:", computer.editor_open(store.config()["editors"]))
+        print(computer.sensors())
     elif cmd == "status":
         print("updater:", "running" if process.running() else "not running", "(turned off)" if store.DISABLED.exists() else "")
         print("screen: ", store.config()["ip"] or "not set, found automatically")

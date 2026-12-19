@@ -8,12 +8,14 @@ import threading
 import time
 import traceback
 
-from buddy.domain.view import BUSY, build, quiet_for
-from buddy.infra import sessions, usage, weather
+from buddy.domain.view import BUSY, build, quiet_for, steady
+from buddy.infra import computer, sessions, usage, weather
 from buddy.infra.screen import Screen, discover
 from buddy.infra.store import CONFIG, DISABLED, LIMITS, PORT, WEATHER, config, load, log, save
 
 HOLD = 4            # seconds a working picture stays, so quick tool changes don't flicker
+PC_EVERY = 20       # seconds between updates of the sensors: every one is written to the screen's flash memory
+LOOK_EVERY = 2      # seconds between looks at the running programs and the sensors
 
 
 def picture_name(view):
@@ -58,11 +60,12 @@ def daemon():
     lock.listen(16)
     lock.setblocking(False)
     from buddy.ui.render import render
-    stopped = threading.Event()
+    stopped, now_showing = threading.Event(), {"buddy": True}
     quiet = lambda now: quiet_for(sessions.read_all(), now)     # noqa: E731
-    threading.Thread(target=usage.keep_fresh, args=(stopped, quiet), daemon=True).start()
+    threading.Thread(target=usage.keep_fresh, args=(stopped, quiet, lambda: now_showing["buddy"]), daemon=True).start()
     threading.Thread(target=weather.keep_fresh, args=(stopped,), daemon=True).start()
     screen, shown, since, fails = Screen(config()["ip"]), "nothing yet", 0.0, 0
+    looked, pc = 0.0, None
     log("updater started, screen at", screen.ip or "(searching)")
     while not stop_requested(lock):
         try:
@@ -78,9 +81,17 @@ def daemon():
                     screen.ip, shown = found, "nothing yet"
                     save(CONFIG, {**load(CONFIG), "ip": found})
                     log("screen found at", found)
-            view = build(time.time(), config(), sessions.read_all(), load(LIMITS), load(WEATHER))
-            both_busy = view and isinstance(shown, dict) and view["scene"] in BUSY and shown["scene"] in BUSY
-            if view != shown and not (both_busy and time.time() - since < HOLD):
+            now, cfg = time.time(), config()
+            if now - looked >= LOOK_EVERY:
+                looked = now
+                now_showing["buddy"] = not cfg["pc_stats"] or computer.editor_open(cfg["editors"])
+                pc = None if now_showing["buddy"] else steady(computer.sensors(), pc or {})
+            view = build(now, cfg, sessions.read_all(), load(LIMITS), load(WEATHER), pc)
+            hold = 0
+            if view and isinstance(shown, dict):
+                both = {view["scene"], shown["scene"]}
+                hold = HOLD if both <= set(BUSY) else PC_EVERY if both == {"pc"} else 0
+            if view != shown and now - since >= hold:
                 t0 = time.time()
                 if view is None:
                     screen.give_back()

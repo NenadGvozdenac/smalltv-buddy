@@ -45,6 +45,18 @@ computer draws the animations and sends them over your local network.
 | <img src="docs/winter.gif" width="200" alt="Hat and scarf at work"><br>Below 0 °C: a hat and a scarf | <img src="docs/winter-sleep.gif" width="200" alt="Asleep in a hat and scarf"><br>Asleep in the cold | <img src="docs/winter-done.gif" width="200" alt="Done, in a hat and scarf"><br>Done, and still warm |
 | <img src="docs/summer.gif" width="200" alt="Swimming trunks at work"><br>25 °C or more: swimwear | <img src="docs/summer-helper.gif" width="200" alt="The helper in swimwear too"><br>The helper dresses up too | <img src="docs/summer-done.gif" width="200" alt="Done, in swimming trunks"><br>Off to the beach |
 
+### While VS Code is closed
+
+The robot only comes out while VS Code is open. The rest of the time the screen shows how the computer is doing:
+
+| | |
+|:---:|:---:|
+| <img src="docs/pc.gif" width="200" alt="CPU and GPU temperatures, fan speed and memory"><br>Temperatures, fan and memory | <img src="docs/pc-hot.gif" width="200" alt="The same, running hot"><br>Amber from 70 °C, red from 85 °C |
+
+The temperatures and the graphics card's fan come from [MSI Afterburner](https://www.msi.com/Landing/afterburner), which has
+to be running; without it they show `--`. The temperature of the memory isn't among its sensors, so the screen shows how
+much memory is in use. This part is Windows only: elsewhere the robot is always there.
+
 ### GTA mode
 
 ```
@@ -85,7 +97,13 @@ firmware Ultra-V9.0.54.
    python smalltv.py city Belgrade
    ```
 
-4. **Start a new Claude Code session.** The updater starts by itself and finds the screen on your network.
+4. **Start with Windows** (optional), so the computer's temperatures show before you open VS Code:
+
+   ```
+   python smalltv.py autostart on
+   ```
+
+5. **Start a new Claude Code session.** The updater starts by itself and finds the screen on your network.
 
 ## Everyday use
 
@@ -96,9 +114,11 @@ firmware Ultra-V9.0.54.
 | `python smalltv.py on` | Starts it again |
 | `python smalltv.py usage` | Prints the current usage limits |
 | `python smalltv.py mode gta` | GTA mode (`mode normal`: the usual look) |
+| `python smalltv.py sensors` | Prints what this computer's sensors say |
+| `python smalltv.py autostart off` | Doesn't start with Windows |
 | `python smalltv.py city off` | No temperature |
 | `python smalltv.py set-ip 192.168.1.50` | Use this address, if the screen isn't found by itself |
-| `python install.py --uninstall` | Removes the hooks and gives the screen back |
+| `python install.py --uninstall` | Removes the hooks and the autostart, and gives the screen back |
 
 ## Settings
 
@@ -106,6 +126,8 @@ They live in `%LOCALAPPDATA%\smalltv-buddy\config.json` (elsewhere: `~/.cache/sm
 
 | Key | Default | Meaning |
 |---|---|---|
+| `pc_stats` | `true` | Show the computer's temperatures while the editor is closed; `false` keeps the robot |
+| `editors` | `["Code.exe"]` | The programs that bring the robot out |
 | `mode` | `normal` | How it looks: `normal` or `gta` |
 | `cold_below` | `0` | Colder than this (°C): hat and scarf |
 | `warm_from` | `25` | This warm or more (°C): swimwear |
@@ -124,9 +146,11 @@ Open-Meteo  -- temperature ----> degrees in your town --------+
 - **The updater** is one background process. It keeps finished animations on the screen itself, so going back to one it
   has shown before takes about a second and doesn't upload anything. It keeps at most 24 of its own pictures there and
   never deletes yours.
-- **Usage** comes from Claude Code's own `get_usage` request, asked every 3 minutes while you work and every 15 when
-  it's quiet. No prompt is sent, so it costs no tokens. The request isn't a documented API: if an update changes it, the
+- **Usage** comes from Claude Code's own `get_usage` request, asked every 3 minutes while you work, every 15 when
+  it's quiet, and not at all while the editor is closed. No prompt is sent, so it costs no tokens. The request isn't a documented API: if an update changes it, the
   bars show `--`.
+- **The computer's sensors** are read every 2 seconds, but the screen is redrawn at most every 20, and only on a real
+  change (2 °C, 100 RPM or 1 GB): every picture is written to its flash memory, which wears out with use.
 - **Temperature** comes from [Open-Meteo](https://open-meteo.com) every 30 minutes, without an account. Only the town's
   name and coordinates are sent.
 

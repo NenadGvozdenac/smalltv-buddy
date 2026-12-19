@@ -1,13 +1,16 @@
 """The outside world, with stand-ins for the screen, Claude Code and the weather service."""
 
+import os
+import struct
 import sys
 import time
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from helpers import TMP, Sandbox, WithScreen
 
-from buddy.infra import sessions, store, usage, weather
+from buddy.infra import autostart, computer, sessions, store, usage, weather
 from buddy.infra.screen import MAX_FILES, Screen, is_smalltv
 
 FAKE_CLAUDE = '''
@@ -57,6 +60,40 @@ class OnScreen(WithScreen):
         self.screen.show(name(1), lambda: b"x")
         self.screen.give_back()
         self.assertEqual((self.s["theme"], self.s["autoplay"], self.s["i_i"]), (1, 1, 5))
+
+
+def afterburner(**sensors):
+    """A block of shared memory like the one MSI Afterburner publishes."""
+    entries = b"".join(struct.pack("<260s1040xf20x", n.replace("_", " ").encode(), v) for n, v in sensors.items())
+    return struct.pack("<8I", computer.SIGNATURE, 0x20000, 32, len(sensors), 1324, 0, 1, 0) + entries
+
+
+class ThisComputer(unittest.TestCase):
+    def test_reads_afterburner(self):
+        got = computer.parse(afterburner(CPU1_temperature=70, CPU_temperature=59.25, GPU_temperature=60, GPU_usage=97,
+                                         Fan_speed=47, Fan_tachometer=1742, Fan_tachometer_2=1750))
+        self.assertEqual(got, {"cpu": 59.25, "gpu": 60, "fan": 1750})
+
+    def test_missing_or_empty_sensors(self):
+        self.assertEqual(computer.parse(b""), {})
+        block = afterburner(CPU3_temperature=51, CPU4_temperature=52, GPU_temperature=3.4e38)
+        self.assertEqual(computer.parse(block), {"cpu": 52})
+
+    @unittest.skipUnless(os.name == "nt", "Windows only")
+    def test_on_this_windows(self):
+        used, total = computer.sensors()["ram"]
+        self.assertTrue(0 < used < total)
+        self.assertTrue(computer.editor_open(["nope.exe", Path(getattr(sys, "_base_executable", sys.executable)).name.upper()]))
+        self.assertFalse(computer.editor_open(["no-such-program.exe"]))
+
+    @unittest.skipUnless(os.name == "nt", "Windows only")
+    def test_autostart(self):
+        import winreg
+        with mock.patch.object(autostart, "KEY", r"Software\smalltv-buddy-test"):
+            self.addCleanup(winreg.DeleteKey, winreg.HKEY_CURRENT_USER, autostart.KEY)
+            for on in (True, True, False, False):
+                autostart.turn(on)
+                self.assertEqual(autostart.enabled(), on)
 
 
 class Sessions(Sandbox):

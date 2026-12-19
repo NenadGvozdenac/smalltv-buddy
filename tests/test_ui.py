@@ -7,7 +7,7 @@ import helpers  # noqa: F401
 from PIL import Image
 
 from buddy.ui.demo import VIEWS
-from buddy.ui.render import FRAME_MS, FRAMES, render
+from buddy.ui.render import FRAME_MS, frames, render
 
 
 class Pictures(unittest.TestCase):
@@ -20,7 +20,7 @@ class Pictures(unittest.TestCase):
                 for n in range(im.n_frames):        # (equal neighbours are merged into one longer frame)
                     im.seek(n)
                     ms += im.info["duration"]
-                self.assertEqual((im.size, ms), ((240, 240), FRAMES * FRAME_MS))
+                self.assertEqual((im.size, ms), ((240, 240), len(frames(view)) * FRAME_MS))
                 self.assertLess(len(data), 60_000)
                 self.assertEqual(data, render(view))
 

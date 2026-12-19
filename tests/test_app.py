@@ -11,7 +11,7 @@ from unittest import mock
 from helpers import ROOT, TMP, Sandbox, WithScreen, wait_until
 
 from buddy.app import cli, daemon, installer
-from buddy.infra import process, sessions, store, usage, weather
+from buddy.infra import autostart, computer, process, sessions, store, usage, weather
 
 
 class Hook(Sandbox):
@@ -55,7 +55,8 @@ class Installer(Sandbox):
         self.assertIn(TMP, installer.SETTINGS.parents)
         installer.SETTINGS.parent.mkdir(exist_ok=True)
         installer.SETTINGS.write_text(json.dumps(self.OTHERS), encoding="utf-8")
-        with mock.patch.object(process, "ensure_running") as start, mock.patch("builtins.print"):
+        with (mock.patch.object(process, "ensure_running") as start, mock.patch("builtins.print"),
+              mock.patch.object(autostart, "turn")):
             self.assertEqual(installer.main([]), 0)
             self.assertEqual(set(store.load(installer.SETTINGS)["hooks"]), set(installer.EVENTS))
             self.assertEqual(len(list(installer.SETTINGS.parent.glob("*.bak-smalltv-*"))), 1)
@@ -79,7 +80,11 @@ class Updater(WithScreen):
 
     def test_from_event_to_screen_and_back(self):
         store.save(store.CONFIG, {"ip": self.address})
-        with mock.patch.object(usage, "keep_fresh"), mock.patch.object(weather, "keep_fresh"):
+        editor = {"open": True}
+        with (mock.patch.object(usage, "keep_fresh"), mock.patch.object(weather, "keep_fresh"),
+              mock.patch.object(daemon, "LOOK_EVERY", 0.1),
+              mock.patch.object(computer, "editor_open", lambda names: editor["open"]),
+              mock.patch.object(computer, "sensors", lambda: {"cpu": 59.0, "gpu": 60.0})):
             t = threading.Thread(target=daemon.daemon, daemon=True)
             t.start()
             self.addCleanup(process.stop)
@@ -87,6 +92,10 @@ class Updater(WithScreen):
             self.assertEqual(self.s["theme"], 3)
             sessions.update("s", lambda rec: {"state": "needs_you", "ask": "plan", "ts": 9e9, "project": "P"})
             self.shows("needs_you")
+            editor["open"] = False
+            self.shows("pc")
+            editor["open"] = True
+            wait_until(lambda: store.LOG.read_text(encoding="utf-8").count('"needs_you"') == 2, "the robot to return")
             self.assertTrue(process.stop())
             t.join(10)
         self.assertFalse(t.is_alive())

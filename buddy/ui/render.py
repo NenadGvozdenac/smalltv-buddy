@@ -7,7 +7,7 @@ from functools import partial
 
 from PIL import Image, ImageDraw, ImageFont
 
-from buddy.ui import gta
+from buddy.ui import gta, pc
 from buddy.ui.palette import (
     AMBER,
     BG,
@@ -349,6 +349,8 @@ def base(view, head, detail, color):
 
 
 def frames(view):
+    if view["scene"] == "pc":
+        return pc.draw_all(lambda: Image.new("RGB", (SIZE, SIZE), BG), ImageDraw.Draw, view, font)
     head, detail, color, draw = scene_of(view)
     still, out = base(view, head, detail, color), []
     for i in range(FRAMES):
@@ -366,7 +368,7 @@ def render(view):
     ims = frames(view)
     sheet = Image.new("RGB", (SIZE * 4, SIZE))
     for k in range(4):
-        sheet.paste(ims[k * FRAMES // 4], (SIZE * k, 0))
+        sheet.paste(ims[k * len(ims) // 4], (SIZE * k, 0))
     pal = sheet.quantize(colors=96, method=Image.Quantize.MEDIANCUT)
     q = [im.quantize(palette=pal, dither=Image.Dither.NONE) for im in ims]
     buf = io.BytesIO()

@@ -13,7 +13,7 @@ import sys
 import time
 from pathlib import Path
 
-from buddy.infra import process, store
+from buddy.infra import autostart, process, store
 
 SETTINGS = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "settings.json"
 MARK = "smalltv.py"
@@ -71,6 +71,8 @@ def main(args):
         os.replace(tmp, SETTINGS)
     if remove:
         process.stop()
+        if autostart.supported():
+            autostart.turn(False)
         print("Removed.")
     else:
         store.DISABLED.unlink(missing_ok=True)
