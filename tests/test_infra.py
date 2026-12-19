@@ -115,16 +115,16 @@ class ThisComputer(unittest.TestCase):
 
         def tree(*sensors):
             return {"Text": "Sensor", "Children": [{"Text": "PC", "Children": list(sensors)}]}
-        known = tree(sensor("/lpc/it8696e/0/fan/0", "Fan", "System Fan #1", 700.0),
-                     sensor("/lpc/it8696e/0/fan/2", "Fan", "CPU Fan", 1200.5),
-                     sensor("/gpu-nvidia/0/fan/1", "Fan", "GPU Fan 1", 1700.0),
-                     sensor("/memory/dimm/1/temperature/0", "Temperature", "DIMM #1", 44.5),
-                     sensor("/memory/dimm/3/temperature/0", "Temperature", "DIMM #3", 46.0),
-                     sensor("/memory/dimm/3/temperature/3", "Temperature", "Critical High Limit", 95.0))
-        self.assertEqual(hardware_monitor.parse(known), {"cpu_fan": 1200.5, "ram_temp": 46.0})
-        unknown = tree(sensor("/lpc/it8696e/0/fan/1", "Fan", "Fan #2", 700.0),
+        known = tree(sensor("/lpc/it8696e/0/fan/0", "Fan", "System Fan #1", "700 RPM"),
+                     sensor("/lpc/it8696e/0/fan/2", "Fan", "CPU Fan", "1200 RPM"),
+                     sensor("/gpu-nvidia/0/fan/1", "Fan", "GPU Fan 1", "1700 RPM"),
+                     sensor("/memory/dimm/1/temperature/0", "Temperature", "DIMM #1", "44.5 °C"),
+                     sensor("/memory/dimm/3/temperature/0", "Temperature", "DIMM #3", "46,3 °C"),
+                     sensor("/memory/dimm/3/temperature/3", "Temperature", "Critical High Limit", "95.0 °C"))
+        self.assertEqual(hardware_monitor.parse(known), {"cpu_fan": 1200, "ram_temp": 46.3})
+        unknown = tree(sensor("/lpc/it8696e/0/fan/1", "Fan", "Fan #2", "700 RPM"),
                        sensor("/lpc/it8696e/0/fan/0", "Fan", "Fan #1", 1100.0),
-                       sensor("/memory/dimm/1/temperature/0", "Temperature", "DIMM #1", None))
+                       sensor("/memory/dimm/1/temperature/0", "Temperature", "DIMM #1", ""))
         self.assertEqual(hardware_monitor.parse(unknown), {"cpu_fan": 1100.0})
         self.assertEqual(hardware_monitor.parse(tree()), {})
 

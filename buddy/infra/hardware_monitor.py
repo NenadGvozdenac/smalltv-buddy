@@ -5,6 +5,7 @@ computer. Without it these two sensors are simply missing.
 """
 
 import json
+import re
 import time
 import urllib.request
 
@@ -21,12 +22,18 @@ def _sensors(node):
         yield from _sensors(child)
 
 
+def _number(value):
+    """It writes numbers as text in the language of Windows: "1015 RPM", "44,3 °C"."""
+    m = re.match(r"-?\d+(?:[.,]\d+)?", str(value))
+    return float(m[0].replace(",", ".")) if m else None
+
+
 def parse(tree):
     """{"cpu_fan": rpm, "ram_temp": degrees}, only what's there."""
     out, fans, dimms = {}, {}, []
     for s in _sensors(tree):
-        value, where, name = s.get("RawValue"), s["SensorId"], s.get("Text", "").lower()
-        if not isinstance(value, (int, float)):
+        value, where, name = _number(s.get("RawValue")), s["SensorId"], s.get("Text", "").lower()
+        if value is None:
             continue
         if s.get("Type") == "Fan" and where.startswith("/lpc/"):
             fans[name] = value
