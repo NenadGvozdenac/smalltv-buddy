@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmallTV buddy</title>
+<meta name="description" content="A pixel robot on a small Wi-Fi screen that shows what Claude Code is doing, when it needs you, and how much of your usage limits is left.">
+<meta property="og:title" content="SmallTV buddy">
+<meta property="og:description" content="A pixel robot on your desk that shows what Claude Code is doing.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://raw.githubusercontent.com/NenadGvozdenac/smalltv-buddy/main/web/img/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1a0b38">
+<link rel="icon" href="img/robot.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Pixelify+Sans:wght@500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#robot">Skip to content</a>
+
+<header class="nav">
+  <a class="brand" href="#top"><img src="img/robot.svg" alt="" width="28" height="29">SmallTV buddy</a>
+  <nav aria-label="Main">
+    <a href="#robot">The robot</a>
+    <a href="#day">All day</a>
+    <a href="#how">How it works</a>
+    <a href="#setup">Set it up</a>
+  </nav>
+  <a class="button small" href="https://github.com/NenadGvozdenac/smalltv-buddy">GitHub</a>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="words">
+      <h1>A tiny robot that shows what Claude Code is doing</h1>
+      <p>It lives on a small Wi-Fi screen on your desk. Glance at it to see whether Claude is working, finished, or waiting for you.</p>
+      <div class="actions">
+        <a class="button" href="#setup">Set it up</a>
+        <a class="button quiet" href="#how">How it works</a>
+      </div>
+    </div>
+    <div class="tv big"><div class="glass"><img src="img/gta-edit.gif" alt="The screen: the robot writing code at sunset, with usage bars below" width="240" height="240"></div></div>
+  </section>
+
+  <section id="robot" class="band">
+    <div class="head">
+      <h2>Know when Claude needs you</h2>
+      <p>Every time something happens in Claude Code, the robot changes within seconds. Pick a moment to see what it does.</p>
+    </div>
+    <div class="moments">
+      <div class="list" id="moments" role="group" aria-label="Moments in Claude Code">
+        <button type="button" aria-pressed="true" data-picture="needs-approval" data-alt="The robot waves in an orange frame: I need you, waiting for approval">Claude asks for your approval</button>
+        <button type="button" aria-pressed="false" data-picture="thinking" data-alt="The robot looks up at a thought bubble: Thinking">You send a message</button>
+        <button type="button" aria-pressed="false" data-picture="working-edit" data-alt="The robot beside an editor: Writing code">It edits your files</button>
+        <button type="button" aria-pressed="false" data-picture="working-run" data-alt="The robot beside a terminal: Running">It runs a command</button>
+        <button type="button" aria-pressed="false" data-picture="working-agent" data-alt="The robot hands work to a smaller one: Delegating">It sends out a sub-agent</button>
+        <button type="button" aria-pressed="false" data-picture="error" data-alt="Crossed-out eyes and a red triangle: Oops, an error">A command fails</button>
+        <button type="button" aria-pressed="false" data-picture="passed" data-alt="A cheering robot and a green tick: Tests passed">The tests pass</button>
+        <button type="button" aria-pressed="false" data-picture="party" data-alt="Confetti over the robot: Committed">It commits your changes</button>
+        <button type="button" aria-pressed="false" data-picture="done" data-alt="The robot raises its arms: Done">It finishes the job</button>
+      </div>
+      <div class="stage"><div class="tv"><div class="glass"><img id="moment" src="img/needs-approval.gif" alt="The robot waves in an orange frame: I need you, waiting for approval" width="240" height="240"></div></div></div>
+    </div>
+  </section>
+
+  <section class="band cards">
+    <article class="card limits">
+      <div class="bars" role="img" aria-label="Example: 42 percent of the 5-hour limit used, resets at 16:50. 63 percent of the 7-day limit used, resets Tuesday at 13:00.">
+        <div><b>5h</b><i><s style="width:42%"></s></i><strong>42%</strong><span>resets 16:50</span></div>
+        <div class="warm"><b>7d</b><i><s style="width:63%"></s></i><strong>63%</strong><span>resets Tue 13:00</span></div>
+      </div>
+      <h3>Your usage limits, always in view</h3>
+      <p>How much of the 5-hour and 7-day limits is gone, and when each one starts over. Amber from 60%, red from 85%. Checking costs no tokens.</p>
+    </article>
+    <article class="card gta">
+      <div class="row">
+        <img src="img/gta-wanted.gif" alt="Wanted, with five stars and a police car: Claude is waiting for approval" width="240" height="240" loading="lazy">
+        <img src="img/gta-party.gif" alt="Cash secured: your changes are in git" width="240" height="240" loading="lazy">
+        <img src="img/gta-error.gif" alt="Wasted: a command failed, all in grey" width="240" height="240" loading="lazy">
+      </div>
+      <h3>GTA mode</h3>
+      <p>The same news on a neon beach. You're wanted when Claude needs you, and a commit is cash secured.</p>
+    </article>
+    <article class="card clothes">
+      <div class="row">
+        <img src="img/winter-done.gif" alt="The robot in a hat and scarf" width="240" height="240" loading="lazy">
+        <img src="img/summer-done.gif" alt="The robot in swimming trunks" width="240" height="240" loading="lazy">
+      </div>
+      <h3>It dresses for the weather</h3>
+      <p>Tell it your town and it puts on a hat and scarf below 0&nbsp;°C, and swimwear from 25&nbsp;°C. This is optional.</p>
+    </article>
+  </section>
+
+  <section id="day" class="band">
+    <div class="head">
+      <h2>Useful when you're not coding too</h2>
+      <p>The robot comes out when you open VS Code. The rest of the day the screen looks after your computer.</p>
+    </div>
+    <ol class="day">
+      <li>
+        <div class="tv"><div class="glass"><img src="img/sleep.gif" alt="The sleeping robot with the time in the corner" width="240" height="240" loading="lazy"></div></div>
+        <h3>VS Code is open</h3>
+        <p>The robot follows Claude Code, and falls asleep after three quiet minutes.</p>
+      </li>
+      <li>
+        <div class="tv"><div class="glass swap"><img src="img/pc.gif" alt="Processor and graphics card temperatures, memory and network speed" width="240" height="240" loading="lazy"><img src="img/song.gif" alt="Now playing: the cover, the song, the artist and how far along it is" width="240" height="240" loading="lazy"></div></div>
+        <h3>VS Code is closed</h3>
+        <p>Temperatures, memory and network. While Spotify plays, they take turns with the song and its cover.</p>
+      </li>
+      <li>
+        <div class="tv dim"><div class="glass"><time>16:20</time></div></div>
+        <h3>The computer is off</h3>
+        <p>Only the screen's own clock, dimmed to 15%. After a power cut it takes over by itself in about two minutes.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section id="how" class="band">
+    <div class="head">
+      <h2>What happens behind the screen</h2>
+      <p>A small Python program on your computer does the work. The screen keeps the firmware it came with.</p>
+    </div>
+    <ol class="flow">
+      <li>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 11 2-2-2-2"/><path d="M11 13h4"/><rect width="18" height="18" x="3" y="3" rx="2"/></svg>
+        <h3>Claude Code says what it's doing</h3>
+        <p>Its hooks run on every event and leave a short note in a file. That takes about 0.1 seconds.</p>
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v2M12 2v2M17 20v2M17 2v2M2 12h2M2 17h2M2 7h2M20 12h2M20 17h2M20 7h2M7 20v2M7 2v2"/><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg>
+        <h3>The updater decides what matters</h3>
+        <p>It reads the notes, your limits and the computer's sensors. A session that needs you always wins.</p>
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>
+        <h3>It draws the picture</h3>
+        <p>Every scene is drawn in code as an animation of 240 by 240 pixels, the size of the screen.</p>
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h.01"/><path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M5 12.9a10 10 0 0 1 14 0"/><path d="M8.5 16.4a5 5 0 0 1 7 0"/></svg>
+        <h3>The screen gets it over Wi-Fi</h3>
+        <p>It goes straight from your computer to the screen, inside your own network.</p>
+      </li>
+    </ol>
+    <dl class="facts">
+      <div><dt>No account</dt><dd>Nothing to sign up for. The song comes from Windows, not from a Spotify login.</dd></div>
+      <div><dt>No tokens spent</dt><dd>Your limits come from Claude Code itself, without sending a prompt.</dd></div>
+      <div><dt>Nothing to flash</dt><dd>Turn it off and the screen gets its own theme back.</dd></div>
+    </dl>
+  </section>
+
+  <section id="setup" class="band setup">
+    <div class="need">
+      <h2>Set it up</h2>
+      <p>You need three things:</p>
+      <ul>
+        <li>A <b>GeekMagic SmallTV-Ultra</b> with its stock firmware, on the same network as your computer</li>
+        <li><b>Claude Code</b> in VS Code</li>
+        <li><b>Python 3.10</b> or newer</li>
+      </ul>
+      <p class="note">Everything works on Windows, where processor and graphics card temperatures come from MSI Afterburner. On other systems you get the robot, without the temperatures, the song and the clock at shutdown.</p>
+    </div>
+    <ol class="steps">
+      <li>
+        <h3>Put the screen on your Wi-Fi</h3>
+        <p>Join the hotspot it opens, called GIFTV, and choose your 2.4 GHz network at <code>192.168.4.1/network.html</code>.</p>
+      </li>
+      <li>
+        <h3>Get the code and connect Claude Code</h3>
+        <div class="code"><pre id="commands" tabindex="0">git clone https://github.com/NenadGvozdenac/smalltv-buddy
+cd smalltv-buddy/desktop
+python -m pip install -r requirements.txt
+python install.py</pre><button type="button" class="copy" data-copy="commands">Copy</button></div>
+        <p>The last one adds hooks to your Claude Code settings, after making a backup.</p>
+      </li>
+      <li>
+        <h3>Start a new Claude Code session</h3>
+        <p>The program finds the screen on your network and the robot wakes up.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="band">
+    <div class="finale">
+      <h2>Give Claude a place on your desk</h2>
+      <p>It's a free hobby project with all of its code in the open.</p>
+      <a class="button" href="https://github.com/NenadGvozdenac/smalltv-buddy">See it on GitHub</a>
+      <img src="img/robot.svg" alt="" width="168" height="174">
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>An unofficial fan project, not affiliated with Anthropic, GeekMagic, Spotify or Rockstar Games. The GTA mode is drawn from scratch, with no game art in it. Inspired by <a href="https://github.com/MihajloSremac/claude-desk-buddy">claude-desk-buddy</a>.</p>
+  <p>Made by <a href="https://github.com/NenadGvozdenac">Nenad Gvozdenac</a></p>
+</footer>
+<script src="main.js"></script>
+</body>
+</html>
