@@ -43,6 +43,7 @@ every such push to `main`. That needs one secret in the repository, `VERCEL_TOKE
 gh secret set VERCEL_TOKEN
 ```
 
-The first run creates a Vercel project called `smalltv-buddy`. Until the secret is there, publishing is skipped.
+The token can be limited to the one project, whose IDs are in [`web.yml`](.github/workflows/web.yml): change them to publish
+to a project of your own. Until the secret is there, publishing is skipped.
 
 An unofficial fan project, not affiliated with Anthropic, GeekMagic, Spotify or Rockstar Games.
