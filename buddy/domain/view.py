@@ -77,13 +77,26 @@ def steady(new, old):
     return out
 
 
+def take_turn(turn, now, playing, secs):
+    """Whose turn it is while the editor is closed: ("pc" or "song", since when, was a song playing). turn: the last one, or
+    None when the editor just closed. A song that starts gets its turn at once, and a full one."""
+    scene, since, played = turn or ("pc", now, False)
+    if playing != played:
+        wanted = "song" if playing else "pc"
+    elif playing and now - since >= secs:
+        wanted = "pc" if scene == "song" else "song"
+    else:
+        wanted = scene
+    return wanted, since if wanted == scene else now, playing
+
+
 def build(now, cfg, sessions, usage, weather, pc=None, song=None):
     """The view, or None when the screen should go back to its own clock. pc: the steady sensors, while the editor is
-    closed; then they're all it shows, in turn with the song that's playing, if any."""
+    closed; then they're all it shows, unless it's the turn of the song that's playing."""
     temp, clock = temperature(weather, now, cfg), time.strftime("%H:%M", time.localtime(now))
     if pc is not None:
         view = {"scene": "pc", "time": clock, **pc}
-        if song and now // max(1, cfg["swap_sec"]) % 2:
+        if song:
             view = {"scene": "song", "time": clock, **song, "at": int(song["at"]), "length": int(song["length"])}
         if cfg["mode"] in MODES[1:]:
             view["mode"] = cfg["mode"]

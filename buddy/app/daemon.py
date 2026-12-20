@@ -8,7 +8,7 @@ import threading
 import time
 import traceback
 
-from buddy.domain.view import BUSY, COMPUTER, QUIET, build, quiet_for, steady
+from buddy.domain.view import BUSY, COMPUTER, QUIET, build, quiet_for, steady, take_turn
 from buddy.infra import computer, hardware_monitor, leaving, music, sessions, usage, weather
 from buddy.infra.screen import Screen, discover
 from buddy.infra.store import CONFIG, DISABLED, LIMITS, PORT, WEATHER, config, load, log, save
@@ -66,10 +66,10 @@ def daemon():
     threading.Thread(target=usage.keep_fresh, args=(stopped, quiet, lambda: now_showing["buddy"]), daemon=True).start()
     threading.Thread(target=weather.keep_fresh, args=(stopped,), daemon=True).start()
     threading.Thread(target=hardware_monitor.keep_fresh, args=(stopped, lambda: not now_showing["buddy"]), daemon=True).start()
-    threading.Thread(target=music.keep_fresh, args=(stopped, lambda: not now_showing["buddy"] and config()["spotify"]),
+    threading.Thread(target=music.keep_fresh, args=(stopped, lambda: config()["spotify"], lambda: not now_showing["buddy"]),
                      daemon=True).start()
     screen, shown, since, fails = Screen(config()["ip"]), "nothing yet", 0.0, 0
-    looked, pc = 0.0, None
+    looked, pc, turn = 0.0, None, None
     gone, settled = threading.Event(), threading.Event()
 
     def leave():
@@ -114,7 +114,9 @@ def daemon():
                 looked = now
                 now_showing["buddy"] = not cfg["pc_stats"] or computer.editor_open(cfg["editors"])
                 pc = None if now_showing["buddy"] else steady(computer.sensors(), pc or {})
-            song = music.latest() if cfg["spotify"] else None
+            song = music.latest() if cfg["spotify"] and pc is not None else None
+            turn = None if pc is None else take_turn(turn, now, song is not None, max(1, cfg["swap_sec"]))
+            song = song if turn and turn[0] == "song" else None
             view = build(now, cfg, sessions.read_all(), load(LIMITS), load(WEATHER), pc, song)
             hold = 0
             if view and isinstance(shown, dict):

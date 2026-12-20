@@ -122,12 +122,20 @@ class ThisComputer(unittest.TestCase):
         self.assertEqual(nothing, {"scene": "pc", "time": clock(1000)})
 
     def test_takes_turns_with_the_song(self):
-        song = {"title": "T", "artist": "A", "cover": "c", "at": 12.7, "length": 200.2}
+        def scenes(*looks):
+            turn, got = None, []
+            for now, playing in looks:
+                turn = view.take_turn(turn, now, playing, 30)
+                got.append(turn[0])
+            return got
+        # it starts at 47 and gets a full turn, whatever the time is; then 30 seconds each; gone as soon as it stops
+        self.assertEqual(scenes((0, False), (46, False), (47, True), (76, True), (77, True), (106, True), (107, True),
+                                (110, False)), ["pc", "pc", "song", "song", "pc", "pc", "song", "pc"])
+        self.assertEqual(scenes((5, True), (34, True), (35, True)), ["song", "song", "pc"])     # the editor closes to music
+        self.assertEqual(scenes((0, False), (900, False)), ["pc", "pc"])
 
-        def scenes(song):
-            return [view.build(t, CFG, [], {}, {}, {"cpu": 59}, song)["scene"] for t in (1020, 1049.9, 1050, 1079.9, 1080)]
-        self.assertEqual(scenes(song), ["pc", "pc", "song", "song", "pc"])
-        self.assertEqual(scenes(None), ["pc"] * 5)
+    def test_the_song(self):
+        song = {"title": "T", "artist": "A", "cover": "c", "at": 12.7, "length": 200.2}
         self.assertEqual(view.build(1050, CFG, [], {}, {}, {"cpu": 59}, song),
                          {"scene": "song", "time": clock(1050), **song, "at": 12, "length": 200})
         self.assertEqual(view.build(1050, CFG, [], {}, {}, None, song)["scene"], "sleep")      # the editor is open

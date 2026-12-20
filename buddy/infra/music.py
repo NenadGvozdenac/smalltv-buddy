@@ -7,7 +7,8 @@ from datetime import datetime, timezone
 
 from buddy.infra.store import log
 
-EVERY, OLD = 1, 5       # seconds
+EVERY, SELDOM, OLD = 1, 4, 8        # seconds; seldom while it isn't shown, so it's known as soon as it is
+GAP = 3                 # between two songs Spotify can say for a moment that nothing plays
 PLAYING = 4             # GlobalSystemMediaTransportControlsSessionPlaybackStatus
 _song, _cover = None, b""
 
@@ -58,20 +59,25 @@ def cover(name):
     return data if name and data and hashlib.sha1(data).hexdigest()[:12] == name else b""
 
 
-def keep_fresh(stopped, wanted):
-    """Background loop."""
+def _take(song, data, now):
     global _song, _cover
+    if song or (_song and now - _song["ts"] > GAP):
+        _song, _cover = song, data
+
+
+def keep_fresh(stopped, wanted, shown):
+    """Background loop."""
     failed = False
-    while not stopped.wait(EVERY):
+    while not stopped.wait(EVERY if shown() else SELDOM):
         if not wanted():
             continue
         try:
-            _song, _cover = read()
+            _take(*read(), time.time())
             failed = False
         except ImportError:
             return                                      # not Windows, or without the packages
         except Exception as e:                          # (Spotify can close in the middle of it, in many ways)
-            _song = None
+            _take(None, b"", time.time())
             if not failed:
                 log("the song is not available:", repr(e))
             failed = True

@@ -188,8 +188,12 @@ class ThisComputer(unittest.TestCase):
         with mock.patch.multiple(music, _song=song, _cover=cover):
             self.assertEqual(music.cover(music.latest()["cover"]), b"cover")
             self.assertEqual((music.cover("another"), music.cover(None)), (b"", b""))
-            song["ts"] -= 60
+            music._take(None, b"", song["ts"] + 2)          # only a gap between two songs
+            self.assertEqual(music.latest()["title"], "T")
+            music._take(None, b"", song["ts"] + 4)
             self.assertIsNone(music.latest())
+            music._take({**song, "ts": time.time() - 60}, cover, time.time())
+            self.assertIsNone(music.latest())               # too old to trust
 
     @unittest.skipUnless(os.name == "nt", "Windows only")
     def test_on_this_windows(self):
