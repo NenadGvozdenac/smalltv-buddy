@@ -125,12 +125,12 @@ class ThisComputer(unittest.TestCase):
         song = {"title": "T", "artist": "A", "cover": "c", "at": 12.7, "length": 200.2}
 
         def scenes(song):
-            return [view.build(t, CFG, [], {}, {}, {"cpu": 59}, song)["scene"] for t in (1000, 1009.9, 1010, 1019.9, 1020)]
+            return [view.build(t, CFG, [], {}, {}, {"cpu": 59}, song)["scene"] for t in (1020, 1049.9, 1050, 1079.9, 1080)]
         self.assertEqual(scenes(song), ["pc", "pc", "song", "song", "pc"])
         self.assertEqual(scenes(None), ["pc"] * 5)
-        self.assertEqual(view.build(1010, CFG, [], {}, {}, {"cpu": 59}, song),
-                         {"scene": "song", "time": clock(1010), **song, "at": 12, "length": 200})
-        self.assertEqual(view.build(1010, CFG, [], {}, {}, None, song)["scene"], "sleep")      # the editor is open
+        self.assertEqual(view.build(1050, CFG, [], {}, {}, {"cpu": 59}, song),
+                         {"scene": "song", "time": clock(1050), **song, "at": 12, "length": 200})
+        self.assertEqual(view.build(1050, CFG, [], {}, {}, None, song)["scene"], "sleep")      # the editor is open
 
     def test_small_changes_are_ignored(self):
         first = view.steady({"cpu": 59.4, "gpu": 60.0, "ram": [26.6, 31.1], "net": [0.04, 20.0]}, {})

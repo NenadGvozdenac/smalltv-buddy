@@ -12,7 +12,7 @@ DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 LIMITS_OLD = 2 * 3600           # older than this and the numbers would mislead
 WEATHER_OLD = 3 * 3600
 MODES = ("normal", "gta")
-COMPUTER, PAGE_SECS = ("pc", "song"), 10        # these two take turns while the editor is closed and a song plays
+COMPUTER = ("pc", "song")                       # these two take turns while the editor is closed and a song plays
 QUIET = (*COMPUTER, "sleep")                    # these also show the time, so they change every minute
 
 
@@ -83,7 +83,7 @@ def build(now, cfg, sessions, usage, weather, pc=None, song=None):
     temp, clock = temperature(weather, now, cfg), time.strftime("%H:%M", time.localtime(now))
     if pc is not None:
         view = {"scene": "pc", "time": clock, **pc}
-        if song and now // PAGE_SECS % 2:
+        if song and now // max(1, cfg["swap_sec"]) % 2:
             view = {"scene": "song", "time": clock, **song, "at": int(song["at"]), "length": int(song["length"])}
         if cfg["mode"] in MODES[1:]:
             view["mode"] = cfg["mode"]

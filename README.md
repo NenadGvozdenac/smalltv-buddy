@@ -55,7 +55,7 @@ The robot only comes out while VS Code is open. The rest of the time the screen 
 |:---:|:---:|
 | <img src="docs/pc.gif" width="200" alt="CPU and GPU temperatures, memory and network"><br>Temperatures, memory and network | <img src="docs/pc-hot.gif" width="200" alt="The same, running hot"><br>Amber from 70 °C, red from 85 °C |
 
-While Spotify is playing, they take turns every 10 seconds with the song:
+While Spotify is playing, they take turns every 30 seconds with the song:
 
 <p>
   <img src="docs/song.gif" width="200" alt="Now playing: the cover, the song, the artist and how far along it is">
@@ -141,6 +141,7 @@ They live in `%LOCALAPPDATA%\smalltv-buddy\config.json` (elsewhere: `~/.cache/sm
 |---|---|---|
 | `pc_stats` | `true` | Show the computer's temperatures while the editor is closed; `false` keeps the robot |
 | `spotify` | `true` | Show the song that's playing, in turn with the temperatures |
+| `swap_sec` | `30` | How long each of those two stays, in seconds |
 | `pc_every_sec` | `4` | How often the computer's numbers may change on the screen |
 | `away_sec` | `120` | Seconds after a power cut or a crash until the screen shows its own clock (30 or more) |
 | `clock_brightness` | `15` | How bright that clock is after a shutdown, in percent |

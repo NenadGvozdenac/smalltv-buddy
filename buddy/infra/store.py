@@ -26,6 +26,7 @@ DEFAULTS = {
     "pc_stats": True,           # editor closed: show this computer's temperatures instead of the robot
     "away_sec": 120,            # without a sign of life from the computer, the screen shows its own clock and weather
     "spotify": True,            # in turn with those, the song Spotify is playing
+    "swap_sec": 30,             # how long each of the two stays
     "pc_every_sec": 4,          # how often those numbers may change; every change wears the screen's memory a little
     "clock_brightness": 15,     # percent, for that clock after a shutdown
     "monitor_url": "http://127.0.0.1:8085/data.json",   # LibreHardwareMonitor's web server, for the memory's temperature
