@@ -6,6 +6,7 @@ import unittest
 import helpers  # noqa: F401
 from PIL import Image
 
+from buddy.domain.view import QUIET
 from buddy.ui.demo import VIEWS
 from buddy.ui.render import frames, render
 
@@ -27,8 +28,16 @@ class Pictures(unittest.TestCase):
     def test_quiet_pictures_let_the_screens_clock_take_over(self):
         """Its countdown never runs out while more than two frames play."""
         for name, view in VIEWS.items():
-            if view["scene"] in ("pc", "sleep"):
+            if view["scene"] in QUIET:
                 self.assertLessEqual(Image.open(io.BytesIO(render(view))).n_frames, 2, name)
+
+    def test_the_cover_is_shown_and_a_broken_one_is_not(self):
+        picture = io.BytesIO()
+        Image.new("RGB", (300, 200), (200, 30, 30)).save(picture, "PNG")
+        song = VIEWS["song"]
+        red = Image.open(io.BytesIO(render(song, picture.getvalue()))).convert("RGB").getpixel((120, 90))
+        self.assertTrue(red[0] > 180 and red[1] < 60, red)
+        self.assertEqual(render(song, b"not a picture"), render(song))
 
     def test_clothes_change_the_picture(self):
         v = VIEWS["thinking"]

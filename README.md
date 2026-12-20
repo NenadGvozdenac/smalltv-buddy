@@ -54,11 +54,18 @@ The robot only comes out while VS Code is open. The rest of the time the screen 
 |:---:|:---:|
 | <img src="docs/pc.gif" width="200" alt="CPU and GPU temperatures, memory and network"><br>Temperatures, memory and network | <img src="docs/pc-hot.gif" width="200" alt="The same, running hot"><br>Amber from 70 °C, red from 85 °C |
 
+While Spotify is playing, they take turns every 10 seconds with the song:
+
+<p>
+  <img src="docs/song.gif" width="200" alt="Now playing: the cover, the song, the artist and how far along it is">
+</p>
+
 | What | Where it comes from |
 |---|---|
 | CPU and GPU temperature | [MSI Afterburner](https://www.msi.com/Landing/afterburner), which has to be running |
 | Memory temperature | [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (optional), running as administrator with *Options > Remote Web Server > Run* on |
 | Memory in use, network speed | Windows |
+| The song and its cover | Windows, from the Spotify app on this computer. No account or sign-in needed |
 
 Whatever can't be read shows `--`. This part is Windows only: elsewhere the robot is always there.
 
@@ -132,8 +139,10 @@ They live in `%LOCALAPPDATA%\smalltv-buddy\config.json` (elsewhere: `~/.cache/sm
 | Key | Default | Meaning |
 |---|---|---|
 | `pc_stats` | `true` | Show the computer's temperatures while the editor is closed; `false` keeps the robot |
+| `spotify` | `true` | Show the song that's playing, in turn with the temperatures |
 | `pc_every_sec` | `4` | How often the computer's numbers may change on the screen |
 | `away_sec` | `120` | Seconds after a power cut or a crash until the screen shows its own clock (30 or more) |
+| `clock_brightness` | `15` | How bright that clock is after a shutdown, in percent |
 | `monitor_url` | `http://127.0.0.1:8085/data.json` | LibreHardwareMonitor's web server |
 | `editors` | `["Code.exe"]` | The programs that bring the robot out |
 | `mode` | `normal` | How it looks: `normal` or `gta` |
@@ -167,9 +176,9 @@ Open-Meteo  -- temperature ----> degrees in your town --------+
 
 The screen shows its own clock, with nothing but the time. It returns to the robot when the computer does.
 
-- **Shutting down, restarting or going to sleep** (Windows): right away.
+- **Shutting down, restarting or going to sleep** (Windows): right away, dimmed to 15%.
 - **A power cut or a crash:** about two minutes after the last sign of life. The screen does this by itself, but only from the
-  computer's temperatures or the sleeping robot. If the robot was in the middle of something, it stays.
+  computer's temperatures or the sleeping robot. If the robot was in the middle of something, it stays. The brightness doesn't change.
 
 The second one uses the stock firmware's own theme switching: the updater moves its deadline every 40 seconds, and the
 firmware ignores it while a picture of more than two frames plays. The screen gets its time zone from the computer. `off`

@@ -12,7 +12,8 @@ DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 LIMITS_OLD = 2 * 3600           # older than this and the numbers would mislead
 WEATHER_OLD = 3 * 3600
 MODES = ("normal", "gta")
-QUIET = ("pc", "sleep")                         # these also show the time, so they change every minute
+COMPUTER, PAGE_SECS = ("pc", "song"), 10        # these two take turns while the editor is closed and a song plays
+QUIET = (*COMPUTER, "sleep")                    # these also show the time, so they change every minute
 
 
 def current_state(session, now):
@@ -76,12 +77,14 @@ def steady(new, old):
     return out
 
 
-def build(now, cfg, sessions, usage, weather, pc=None):
+def build(now, cfg, sessions, usage, weather, pc=None, song=None):
     """The view, or None when the screen should go back to its own clock. pc: the steady sensors, while the editor is
-    closed; then they're all it shows."""
+    closed; then they're all it shows, in turn with the song that's playing, if any."""
     temp, clock = temperature(weather, now, cfg), time.strftime("%H:%M", time.localtime(now))
     if pc is not None:
         view = {"scene": "pc", "time": clock, **pc}
+        if song and now // PAGE_SECS % 2:
+            view = {"scene": "song", "time": clock, **song, "at": int(song["at"]), "length": int(song["length"])}
         if cfg["mode"] in MODES[1:]:
             view["mode"] = cfg["mode"]
         return view

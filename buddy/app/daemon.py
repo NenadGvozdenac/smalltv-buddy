@@ -8,8 +8,8 @@ import threading
 import time
 import traceback
 
-from buddy.domain.view import BUSY, QUIET, build, quiet_for, steady
-from buddy.infra import computer, hardware_monitor, leaving, sessions, usage, weather
+from buddy.domain.view import BUSY, COMPUTER, QUIET, build, quiet_for, steady
+from buddy.infra import computer, hardware_monitor, leaving, music, sessions, usage, weather
 from buddy.infra.screen import Screen, discover
 from buddy.infra.store import CONFIG, DISABLED, LIMITS, PORT, WEATHER, config, load, log, save
 
@@ -66,6 +66,8 @@ def daemon():
     threading.Thread(target=usage.keep_fresh, args=(stopped, quiet, lambda: now_showing["buddy"]), daemon=True).start()
     threading.Thread(target=weather.keep_fresh, args=(stopped,), daemon=True).start()
     threading.Thread(target=hardware_monitor.keep_fresh, args=(stopped, lambda: not now_showing["buddy"]), daemon=True).start()
+    threading.Thread(target=music.keep_fresh, args=(stopped, lambda: not now_showing["buddy"] and config()["spotify"]),
+                     daemon=True).start()
     screen, shown, since, fails = Screen(config()["ip"]), "nothing yet", 0.0, 0
     looked, pc = 0.0, None
     gone, settled = threading.Event(), threading.Event()
@@ -107,18 +109,19 @@ def daemon():
                     break
                 continue
             now, cfg = time.time(), config()
-            screen.away = max(MIN_AWAY, int(cfg["away_sec"]))
+            screen.away, screen.dim = max(MIN_AWAY, int(cfg["away_sec"])), int(cfg["clock_brightness"])
             if now - looked >= LOOK_EVERY:
                 looked = now
                 now_showing["buddy"] = not cfg["pc_stats"] or computer.editor_open(cfg["editors"])
                 pc = None if now_showing["buddy"] else steady(computer.sensors(), pc or {})
-            view = build(now, cfg, sessions.read_all(), load(LIMITS), load(WEATHER), pc)
+            song = music.latest() if cfg["spotify"] else None
+            view = build(now, cfg, sessions.read_all(), load(LIMITS), load(WEATHER), pc, song)
             hold = 0
             if view and isinstance(shown, dict):
                 both = {view["scene"], shown["scene"]}
                 if both <= set(BUSY):
                     hold = HOLD
-                elif both == {"pc"}:
+                elif len(both) == 1 and both <= set(COMPUTER):
                     hold = cfg["pc_every_sec"]
             if view != shown and now - since >= hold:
                 t0 = time.time()
@@ -126,14 +129,14 @@ def daemon():
                     screen.give_back()
                     log("quiet: back to the screen's own clock")
                 elif view["scene"] in QUIET:
-                    screen.show_live(render(view))
-                    if not (isinstance(shown, dict) and shown["scene"] == view["scene"]):
+                    screen.show_live(render(view, music.cover(view.get("cover"))))
+                    if not (isinstance(shown, dict) and (shown["scene"] == view["scene"] or both <= set(COMPUTER))):
                         log(json.dumps(view, ensure_ascii=False), f"in {time.time() - t0:.1f}s, then kept up to date")
                 else:
                     fresh = screen.show(picture_name(view), lambda view=view: render(view))
                     log(json.dumps(view, ensure_ascii=False), "uploaded" if fresh else "reused",
                         f"in {time.time() - t0:.1f}s")
-                shown, since = view, t0 if view and view["scene"] == "pc" else time.time()
+                shown, since = view, t0 if view and view["scene"] in COMPUTER else time.time()
             elif isinstance(shown, dict):
                 screen.stay()
             fails = 0

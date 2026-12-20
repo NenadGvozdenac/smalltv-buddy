@@ -7,7 +7,7 @@ from functools import partial
 
 from PIL import Image, ImageDraw, ImageFont
 
-from buddy.ui import gta, pc
+from buddy.ui import gta, pc, song
 from buddy.ui.palette import (
     AMBER,
     BG,
@@ -365,22 +365,24 @@ def draw(view):
     return out
 
 
-def frames(view):
+def frames(view, cover=b""):
     """The pictures, and how long each one shows. Asleep or on the computer's screen there are at most two: only then can the
     screen switch to its own clock by itself once the computer is gone (see Screen)."""
     if view["scene"] == "pc":
         return pc.frames(view, font), FRAME_MS
+    if view["scene"] == "song":
+        return song.frames(view, font, fit, cover), FRAME_MS
     ims = draw(view)
     return ([ims[0], ims[len(ims) // 2]], ASLEEP_MS) if view["scene"] == "sleep" else (ims, FRAME_MS)
 
 
-def render(view):
-    """The finished GIF. One palette for all frames, so still areas stay perfectly still."""
-    ims, ms = frames(view)
+def render(view, cover=b""):
+    """The finished GIF. One palette for all frames, so still areas stay perfectly still. cover: the song's, as a file."""
+    ims, ms = frames(view, cover)
     sheet = Image.new("RGB", (SIZE * 4, SIZE))
     for k in range(4):
         sheet.paste(ims[k * len(ims) // 4], (SIZE * k, 0))
-    pal = sheet.quantize(colors=96, method=Image.Quantize.MEDIANCUT)
+    pal = sheet.quantize(colors=200 if view["scene"] == "song" else 96, method=Image.Quantize.MEDIANCUT)
     q = [im.quantize(palette=pal, dither=Image.Dither.NONE) for im in ims]
     buf = io.BytesIO()
     q[0].save(buf, "GIF", save_all=True, append_images=q[1:], duration=ms, loop=0, optimize=False, disposal=1)

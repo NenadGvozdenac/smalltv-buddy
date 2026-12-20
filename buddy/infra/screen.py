@@ -23,6 +23,7 @@ LIVE = ("bd_00000000000a.gif", "bd_00000000000b.gif")     # two that overwrite e
 
 class Screen:
     def __init__(self, ip, away=120):
+        self.dim = 15                           # percent; how bright the clock is when the computer is off
         self.ip, self.away = ip, away           # away: seconds without us until the screen shows its own clock
         self.live, self.name, self.alive, self.entered, self.east = 0, None, 0.0, 0.0, None
         self.leaving = False                    # True: the clock stays, even if a picture was just on its way
@@ -58,6 +59,16 @@ class Screen:
             album = self.json("/album.json")
             save(ORIGINAL, {"theme": self.json("/app.json").get("theme"), "autoplay": album.get("autoplay", 0),
                             "i_i": album.get("i_i", 30), **self.json("/theme_list.json")})
+
+    def brighten(self):
+        """Back to how bright it was before clock(), or else take note of how bright it is now."""
+        o = load(ORIGINAL)
+        if o.pop("dimmed", False):
+            self.get(f"/set?brt={o['brt']}")
+        else:
+            o["brt"] = int(self.json("/brt.json")["brt"])
+        if o != load(ORIGINAL):
+            save(ORIGINAL, o)
 
     def switching(self, on, themes=CLOCK_ONLY, secs=10):
         self.get(f"/set?theme_list={themes}&sw_en={on}&theme_interval={secs}")
@@ -96,6 +107,7 @@ class Screen:
                 self.alive = now
         elif self.name:
             self.remember()
+            self.brighten()
             self.switching(0)                           # (with it on, the picture theme wouldn't come back)
             self.get(f"/set?i_i={self.away}&autoplay=0")
             east = time.localtime(now).tm_gmtoff // 60      # minutes; it can't know the time zone by itself
@@ -112,12 +124,18 @@ class Screen:
         """The computer is about to go: show the screen's own clock now, until `leaving` is False again."""
         self.leaving, self.alive = True, 0.0
         self.get(f"/set?theme={CLOCK}", timeout=3)
+        o = load(ORIGINAL)
+        if "brt" in o:
+            save(ORIGINAL, {**o, "dimmed": True})       # (on disk: this program is about to end)
+            self.get(f"/set?brt={min(self.dim, o['brt'])}", timeout=3)
 
     def give_back(self):
         self.name, self.alive = None, 0.0
         o = load(ORIGINAL)
         if not o:
             return
+        if o.get("dimmed"):
+            self.brighten()
         self.switching(o.get("sw_en", 0), o.get("list", CLOCK_ONLY), o.get("sw_i", 10))
         self.get(f"/set?i_i={o['i_i']}&autoplay={o['autoplay']}")
         self.get(f"/set?theme={o['theme']}")

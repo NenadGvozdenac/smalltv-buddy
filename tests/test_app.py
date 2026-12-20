@@ -12,7 +12,7 @@ from unittest import mock
 from helpers import ROOT, TMP, Sandbox, WithScreen, wait_until
 
 from buddy.app import cli, daemon, installer
-from buddy.infra import autostart, computer, hardware_monitor, leaving, process, sessions, store, usage, weather
+from buddy.infra import autostart, computer, hardware_monitor, leaving, music, process, sessions, store, usage, weather
 
 
 class Hook(Sandbox):
@@ -83,7 +83,8 @@ class Updater(WithScreen):
         store.save(store.CONFIG, {"ip": self.address, "away_sec": 3})
         editor = {"open": True}
         with (mock.patch.object(usage, "keep_fresh"), mock.patch.object(weather, "keep_fresh"),
-              mock.patch.object(hardware_monitor, "keep_fresh"), mock.patch.object(daemon, "LOOK_EVERY", 0.1),
+              mock.patch.object(hardware_monitor, "keep_fresh"),
+              mock.patch.object(music, "keep_fresh"), mock.patch.object(daemon, "LOOK_EVERY", 0.1),
               mock.patch.object(daemon, "MIN_AWAY", 3), mock.patch.object(daemon, "LEAVING", 0.5),
               mock.patch.object(computer, "editor_open", lambda names: editor["open"]),
               mock.patch.object(computer, "sensors", lambda: {"cpu": 59.0, "gpu": 60.0})):
@@ -101,8 +102,9 @@ class Updater(WithScreen):
             wait_until(lambda: store.LOG.read_text(encoding="utf-8").count('"needs_you"') == 2, "the robot to return")
             if os.name == "nt":
                 wait_until(leaving.pretend, "the updater to listen for a shutdown")
-                self.assertEqual((self.s["theme"], self.s["clock"]), (4, True))     # at once
+                self.assertEqual((self.s["theme"], self.s["clock"], self.s["brt"]), (4, True, 15))     # at once
                 wait_until(lambda: self.s["theme"] == 3 and not self.s["clock"], "the robot, as it stayed on after all")
+                self.assertEqual(self.s["brt"], 80)
             self.assertTrue(process.stop())
             t.join(10)
         self.assertFalse(t.is_alive())

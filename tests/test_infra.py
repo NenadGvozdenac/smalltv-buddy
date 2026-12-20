@@ -5,12 +5,14 @@ import struct
 import sys
 import time
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from helpers import TMP, Sandbox, WithScreen
 
-from buddy.infra import autostart, computer, hardware_monitor, sessions, store, usage, weather
+from buddy.infra import autostart, computer, hardware_monitor, music, sessions, store, usage, weather
 from buddy.infra.screen import LIVE, MAX_FILES, Screen, is_smalltv
 
 FAKE_CLAUDE = '''
@@ -90,6 +92,24 @@ class OnScreen(WithScreen):
         self.screen.stay()
         self.assertEqual((self.s["theme"], self.s["clock"]), (3, False))
 
+    def test_the_clock_is_dimmed_until_the_picture_returns(self):
+        self.screen.show_live(b"x")
+        self.assertEqual(self.s["brt"], 80)
+        self.screen.clock()
+        self.screen.clock()                             # both threads of the updater do it
+        self.assertEqual(self.s["brt"], 15)
+        self.screen = Screen(self.address)              # the computer starts again
+        self.screen.show_live(b"x")
+        self.assertEqual(self.s["brt"], 80)
+        self.s["brt"] = 10                              # set by hand, and already darker
+        self.screen.alive = 0
+        self.screen.stay()
+        self.screen.clock()
+        self.assertEqual(self.s["brt"], 10)
+        self.s["brt"] = 5
+        self.screen.give_back()
+        self.assertEqual(self.s["brt"], 10)
+
     def test_never_deletes_what_isnt_ours(self):
         with self.assertRaises(ValueError):
             self.screen.delete("users-own.jpg")
@@ -145,6 +165,31 @@ class ThisComputer(unittest.TestCase):
         empty = tree(sensor("/memory/dimm/1/temperature/0", "Temperature", "DIMM #1", ""))
         self.assertEqual(hardware_monitor.parse(empty), {})
         self.assertEqual(hardware_monitor.parse(tree()), {})
+
+    def test_what_spotify_plays(self):
+        def session(app, status, title, at=10, ago=0):
+            now = datetime.now(timezone.utc)
+            about = SimpleNamespace(title=title, artist="A", thumbnail=None)
+            return SimpleNamespace(
+                source_app_user_model_id=app, get_playback_info=lambda: SimpleNamespace(playback_status=status),
+                try_get_media_properties_async=lambda: SimpleNamespace(get=lambda: about),
+                get_timeline_properties=lambda: SimpleNamespace(
+                    position=timedelta(seconds=at), end_time=timedelta(seconds=60),
+                    last_updated_time=now - timedelta(seconds=ago)))
+
+        def read(*sessions):
+            return music.read(lambda: sessions, lambda thumbnail: b"cover")
+        song, cover = read(session("chrome", 4, "A video"), session("SpotifyAB.SpotifyMusic_x!Spotify", 4, "T", ago=20))
+        self.assertEqual((song["title"], song["artist"], song["length"], cover), ("T", "A", 60, b"cover"))
+        self.assertAlmostEqual(song["at"], 30, delta=1)
+        self.assertEqual(read(session("Spotify.exe", 4, "T", ago=500))[0]["at"], 60)
+        for nothing in ((), (session("Spotify.exe", 5, "paused"),), (session("chrome", 4, "A video"),)):
+            self.assertEqual(read(*nothing), (None, b""))
+        with mock.patch.multiple(music, _song=song, _cover=cover):
+            self.assertEqual(music.cover(music.latest()["cover"]), b"cover")
+            self.assertEqual((music.cover("another"), music.cover(None)), (b"", b""))
+            song["ts"] -= 60
+            self.assertIsNone(music.latest())
 
     @unittest.skipUnless(os.name == "nt", "Windows only")
     def test_on_this_windows(self):

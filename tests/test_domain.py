@@ -121,6 +121,17 @@ class ThisComputer(unittest.TestCase):
         nothing = view.build(1000, CFG, [], {}, {}, {})             # closed, but no sensors
         self.assertEqual(nothing, {"scene": "pc", "time": clock(1000)})
 
+    def test_takes_turns_with_the_song(self):
+        song = {"title": "T", "artist": "A", "cover": "c", "at": 12.7, "length": 200.2}
+
+        def scenes(song):
+            return [view.build(t, CFG, [], {}, {}, {"cpu": 59}, song)["scene"] for t in (1000, 1009.9, 1010, 1019.9, 1020)]
+        self.assertEqual(scenes(song), ["pc", "pc", "song", "song", "pc"])
+        self.assertEqual(scenes(None), ["pc"] * 5)
+        self.assertEqual(view.build(1010, CFG, [], {}, {}, {"cpu": 59}, song),
+                         {"scene": "song", "time": clock(1010), **song, "at": 12, "length": 200})
+        self.assertEqual(view.build(1010, CFG, [], {}, {}, None, song)["scene"], "sleep")      # the editor is open
+
     def test_small_changes_are_ignored(self):
         first = view.steady({"cpu": 59.4, "gpu": 60.0, "ram": [26.6, 31.1], "net": [0.04, 20.0]}, {})
         self.assertEqual(first, {"cpu": 59, "gpu": 60, "ram": [27, 31], "net": [0.0, 20.0]})

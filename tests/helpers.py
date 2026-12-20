@@ -68,6 +68,8 @@ class FakeScreen(BaseHTTPRequestHandler):
             return self.reply(json.dumps({"autoplay": s["autoplay"], "i_i": s["i_i"]}))
         if url.path == "/theme_list.json":
             return self.reply(json.dumps({k: s[k] for k in ("list", "sw_en", "sw_i")}))
+        if url.path == "/brt.json":
+            return self.reply(json.dumps({"brt": str(s["brt"])}))
         if url.path == "/space.json":
             return self.reply(json.dumps({"total": s["total"], "free": s["total"] - sum(s["files"].values())}))
         if url.path == "/filelist":
@@ -75,7 +77,7 @@ class FakeScreen(BaseHTTPRequestHandler):
         if url.path == "/delete":
             s["files"].pop(q["file"].removeprefix("/image/"))
         if url.path == "/set":
-            for k in ("theme", "autoplay", "i_i"):
+            for k in ("theme", "autoplay", "i_i", "brt"):
                 if k in q:
                     s[k] = int(q[k])
             s["img"] = q.get("img", s["img"])
@@ -101,7 +103,7 @@ class WithScreen(Sandbox):
     def setUp(self):
         super().setUp()
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), FakeScreen)
-        self.s = self.server.s = {"theme": 1, "autoplay": 1, "i_i": 5, "img": "", "uploads": 0, "tz": 480,
+        self.s = self.server.s = {"theme": 1, "autoplay": 1, "i_i": 5, "img": "", "uploads": 0, "tz": 480, "brt": 80,
                                   "list": "1,0,0,0,0,0,0", "sw_en": "0", "sw_i": "10", "clock": True, "entered": 0,
                                   "total": 3_000_000, "files": {"users-own.jpg": 20_000}}
         self.address = f"127.0.0.1:{self.server.server_port}"
