@@ -148,23 +148,20 @@ class Weather(unittest.TestCase):
     def wears(self, temp, city=CITY, age=10, **cfg):
         now = 1000 + age
         v = show(now, {"state": "thinking", "ts": now}, weather={"ts": 1000, "city": CITY, "temp": temp}, city=city, **cfg)
-        return v.get("temp"), v.get("wear")
+        self.assertNotIn("temp", v)                     # it only decides the clothes
+        return v.get("wear")
 
     def test_dressed_for_the_weather(self):
-        self.assertEqual(self.wears(-0.6), (-1, "winter"))
-        self.assertEqual(self.wears(0.0), (0, None))
-        self.assertEqual(self.wears(24.9), (25, None))
-        self.assertEqual(self.wears(25.0), (25, "summer"))
-        self.assertEqual(self.wears(21, warm_from=20), (21, "summer"))
-
-    def test_asleep_the_time_takes_its_corner(self):
-        v = show(1010, weather={"ts": 1000, "city": CITY, "temp": -5}, city=CITY)
-        self.assertEqual((v["time"], v.get("temp"), v["wear"]), (clock(1010), None, "winter"))
+        self.assertEqual(self.wears(-0.6), "winter")
+        self.assertIsNone(self.wears(0.0))
+        self.assertIsNone(self.wears(24.9))
+        self.assertEqual(self.wears(25.0), "summer")
+        self.assertEqual(self.wears(21, warm_from=20), "summer")
 
     def test_no_town_another_town_or_old_reading(self):
-        self.assertEqual(self.wears(-5, city=None), (None, None))
-        self.assertEqual(self.wears(-5, city={**CITY, "name": "Y"}), (None, None))
-        self.assertEqual(self.wears(-5, age=4 * 3600), (None, None))
+        self.assertIsNone(self.wears(-5, city=None))
+        self.assertIsNone(self.wears(-5, city={**CITY, "name": "Y"}))
+        self.assertIsNone(self.wears(-5, age=4 * 3600))
 
 
 if __name__ == "__main__":

@@ -332,11 +332,10 @@ def base(view, head, detail, color):
         gta.backdrop(d, view["scene"])
     n = view.get("sessions", 0)
     right = 232
-    corner = view.get("time") or (f"{view['temp']}°C" if view.get("temp") is not None else None)
-    if corner:
+    if view.get("time"):
         f = font(16)
-        d.text((right, 14), corner, font=f, fill=WHITE, anchor="rm")
-        right -= int(d.textlength(corner, font=f)) + 8
+        d.text((right, 14), view["time"], font=f, fill=WHITE, anchor="rm")
+        right -= int(d.textlength(view["time"], font=f)) + 8
     text, f = fit(d, view.get("project") or "Claude Code", 16, right - 16 - n * 12, bold=False)
     d.text((10, 14), text, font=f, fill=SOFT, anchor="lm")
     for k in range(n):

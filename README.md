@@ -3,13 +3,13 @@
 [![CI](https://github.com/NenadGvozdenac/smalltv-buddy/actions/workflows/ci.yml/badge.svg)](https://github.com/NenadGvozdenac/smalltv-buddy/actions/workflows/ci.yml)
 
 A little pixel robot on your desk that shows what Claude Code is doing, how much of your usage limits is left,
-and how warm your computer runs.
+how warm your computer runs, and what Spotify is playing.
 
 <p>
   <img src="docs/working-edit.gif" width="200" alt="The robot writing code, with usage bars below">
   <img src="docs/needs-approval.gif" width="200" alt="The robot waving in an orange frame: I need you">
-  <img src="docs/winter-done.gif" width="200" alt="The robot in a hat and scarf at -4 degrees, done">
-  <img src="docs/summer-done.gif" width="200" alt="The robot in swimming trunks at 31 degrees, done">
+  <img src="docs/winter-done.gif" width="200" alt="The robot in a hat and scarf, done">
+  <img src="docs/summer-done.gif" width="200" alt="The robot in swimming trunks, done">
 </p>
 
 It runs on a **GeekMagic SmallTV-Ultra** with its stock firmware: nothing to flash, no cable except power. Your
@@ -17,8 +17,7 @@ computer draws the animations and sends them over your local network.
 
 ## What's on the screen
 
-- **Top:** the project, and the temperature in your town if you set one. With several busy sessions, a dot for each. The
-  time takes the corner when the robot sleeps.
+- **Top:** the project. With several busy sessions, a dot for each. When the robot sleeps, also the time.
 - **Middle:** the robot and what Claude is doing right now.
 - **Bottom:** the 5-hour and 7-day usage limits, with the percentage used and when each one resets. The bar is green,
   amber from 60% and red from 85%.
@@ -39,7 +38,9 @@ computer draws the animations and sends them over your local network.
 | <img src="docs/done.gif" width="200" alt="Done"><br>Done, and how long it took | <img src="docs/party.gif" width="200" alt="Committed"><br>A commit, push or pull request | <img src="docs/passed.gif" width="200" alt="Tests passed"><br>Tests passed |
 | <img src="docs/error.gif" width="200" alt="An error"><br>A command failed | | |
 
-### Dressed for the weather
+### Dressed for the weather (optional)
+
+If you [set your town](#set-it-up), the robot dresses for the weather there. The temperature itself isn't shown.
 
 | | | |
 |:---:|:---:|:---:|
@@ -76,7 +77,7 @@ python smalltv.py mode gta
 ```
 
 A neon beach at sunset, wanted stars, and a job to do. The robot wears a flowery shirt, and still dresses for the
-weather. `python smalltv.py mode normal` brings the usual look back; both switch right away.
+weather if you set your town. `python smalltv.py mode normal` brings the usual look back; both switch right away.
 
 | | | |
 |:---:|:---:|:---:|
@@ -103,7 +104,7 @@ firmware Ultra-V9.0.54.
 
    With `--dry-run` it only shows the result. Without it, it adds hooks to `~/.claude/settings.json`, after making a backup
    next to it.
-3. **Set your town** (optional), for the temperature outside and the robot's clothes:
+3. **Set your town** (optional), so the robot dresses for its weather:
 
    ```
    python smalltv.py city Belgrade
@@ -128,7 +129,7 @@ firmware Ultra-V9.0.54.
 | `python smalltv.py mode gta` | GTA mode (`mode normal`: the usual look) |
 | `python smalltv.py sensors` | Prints what this computer's sensors say |
 | `python smalltv.py autostart off` | Doesn't start with Windows |
-| `python smalltv.py city off` | No temperature outside, no clothes for the weather |
+| `python smalltv.py city off` | No clothes for the weather |
 | `python smalltv.py set-ip 192.168.1.50` | Use this address, if the screen isn't found by itself |
 | `python install.py --uninstall` | Removes the hooks and the autostart, and gives the screen back |
 
@@ -156,7 +157,7 @@ They live in `%LOCALAPPDATA%\smalltv-buddy\config.json` (elsewhere: `~/.cache/sm
 ```
 Claude Code -- hooks ----------> one small file per session --+
 Claude Code -- get_usage ------> usage limits ----------------+--> updater --> GIF --> SmallTV
-Open-Meteo  -- temperature ----> degrees in your town --------+
+Open-Meteo  -- temperature ----> the robot's clothes ---------+
 ```
 
 - **Hooks** note what each session is doing. They print nothing and take about 0.1 s each.
@@ -169,7 +170,7 @@ Open-Meteo  -- temperature ----> degrees in your town --------+
 - **The computer's sensors** are read every second. The screen gets new numbers at most every 4 seconds, only on a real
   change. Every picture is written to its flash memory, which wears out
   with use. Raise `pc_every_sec` to be gentler.
-- **Temperature** comes from [Open-Meteo](https://open-meteo.com) every 30 minutes, without an account. Only the town's
+- **The weather for the clothes** comes from [Open-Meteo](https://open-meteo.com) every 30 minutes, without an account. Only the town's
   name and coordinates are sent.
 
 ### When the computer is off

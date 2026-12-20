@@ -3,7 +3,7 @@
   python smalltv.py on | off | status        turn it on, give the screen back, see what's going on
   python smalltv.py usage                    ask Claude Code for the current usage limits and print them
   python smalltv.py sensors                  what this computer's sensors say right now
-  python smalltv.py city Belgrade            your town, for the temperature (city off: none)
+  python smalltv.py city Belgrade            your town, so the robot dresses for its weather (city off: it doesn't)
   python smalltv.py mode gta | normal        how it looks
   python smalltv.py autostart on | off       start with Windows
   python smalltv.py set-ip 192.168.1.50      if the screen can't be found by itself
@@ -47,7 +47,7 @@ def main(args):
             print("No such town found.")
             return 1
         store.save(store.CONFIG, {**store.load(store.CONFIG), "city": city})
-        print(f"{city['name']}: {fetch(city):.1f} C" if city else "Temperature off.")
+        print(f"{city['name']}: {fetch(city):.1f} C" if city else "No clothes for the weather.")
     elif cmd == "mode" and len(args) == 2:
         from buddy.domain.view import MODES
         if args[1] not in MODES:

@@ -31,7 +31,7 @@ DEFAULTS = {
     "monitor_url": "http://127.0.0.1:8085/data.json",   # LibreHardwareMonitor's web server, for the memory's temperature
     "editors": ["Code.exe"],    # the programs that bring the robot out
     "mode": "normal",           # how it looks: "normal" or "gta"
-    "city": None,               # for the temperature; set with: python smalltv.py city Belgrade
+    "city": None,               # for the robot's clothes; set with: python smalltv.py city Belgrade
     "cold_below": 0,            # degrees Celsius: colder than this, the robot wears a hat and a scarf
     "warm_from": 25,            # this warm or more: swimwear
     "sleep_after_min": 3,       # finished this long ago: the robot falls asleep (usage stays visible)

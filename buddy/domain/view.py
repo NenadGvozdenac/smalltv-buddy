@@ -111,9 +111,6 @@ def build(now, cfg, sessions, usage, weather, pc=None, song=None):
     if cfg["mode"] in MODES[1:]:
         view["mode"] = cfg["mode"]
     view["limits"] = limits(usage, now)
-    if temp is not None:
-        if "time" not in view:                          # (it takes the same corner)
-            view["temp"] = round(temp)
-        if outfit(temp, cfg):
-            view["wear"] = outfit(temp, cfg)
+    if outfit(temp, cfg):
+        view["wear"] = outfit(temp, cfg)
     return view
